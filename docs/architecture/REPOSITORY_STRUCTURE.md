@@ -6,63 +6,32 @@ quanti-fi-mcp/
 - .github/PULL_REQUEST_TEMPLATE.md
 - deployment/cloud-run/.gitkeep
 - docs/README.md
-- docs/adr/
-  - 0001-mcp-sdk-v2-streamable-http.md
-  - 0002-quanti-fi-source-of-truth.md
-  - 0003-stateless-precision-safe-boundary.md
-- docs/architecture/
-  - OVERVIEW.md
-  - REPOSITORY_STRUCTURE.md
-  - FORMULA_CATALOG_INTEGRATION.md
-  - MCP_TOOL_CONTRACTS.md
-  - SECURITY_MODEL.md
-  - TESTING_STRATEGY.md
-  - DEPLOYMENT.md
+- docs/adr/ (three accepted architecture decisions)
+- docs/architecture/ (overview, structure, formula catalogue, tools, security, testing, deployment)
 - docs/superpowers/specs/2026-12-30-quanti-fi-mcp-design.md
 - docs/superpowers/plans/2026-12-30-quanti-fi-mcp-architecture.md
 - skills/quanti-fi-assistant/SKILL.md
-- src/
-  - adapters/
-    - money/README.md
-    - quanti-fi/README.md
-    - serialization/README.md
-  - application/
-    - README.md
-    - catalog/.gitkeep
-    - services/.gitkeep
-  - config/env.ts
-  - core/
-    - errors/error-codes.ts
-    - errors/quanti-fi-mcp-error.ts
-    - errors/index.ts
-    - types/json.ts
-    - types/index.ts
-  - observability/README.md
-  - registry/README.md
-  - security/README.md
-  - server/README.md
-  - server/tools/.gitkeep
-  - server/transport/.gitkeep
-  - index.ts
-- tests/
-  - README.md
-  - fixtures/.gitkeep
-  - integration/.gitkeep
-  - security/.gitkeep
-  - unit/config/env.test.ts
-  - unit/core/errors/quanti-fi-mcp-error.test.ts
-- .env.example
-- .gitignore
-- AGENTS.md
-- API_REFERENCE.md
-- CONTRIBUTING.md
-- MASTERPLAN.md
-- README.md
-- ROADMAP.md
-- SECURITY.md
-- package.json
-- tsconfig.json
-- vitest.config.ts
+- src/adapters/{money,quanti-fi,serialization}/README.md
+- src/application/README.md
+- src/application/{catalog,services}/.gitkeep
+- src/config/env.ts
+- src/core/errors/{error-codes.ts,quanti-fi-mcp-error.ts,index.ts}
+- src/core/types/{json.ts,index.ts}
+- src/observability/README.md
+- src/registry/README.md
+- src/security/README.md
+- src/server/README.md
+- src/server/{tools,transport}/.gitkeep
+- src/index.ts
+- tests/README.md
+- tests/fixtures/.gitkeep
+- tests/integration/.gitkeep
+- tests/contract/.gitkeep
+- tests/security/.gitkeep
+- tests/adversarial/.gitkeep
+- tests/unit/config/env.test.ts
+- tests/unit/core/errors/quanti-fi-mcp-error.test.ts
+- root documentation, package, TypeScript, Vitest and environment files
 
 ## Ownership
 
@@ -87,6 +56,6 @@ quanti-fi-mcp/
 | tests/security | Limits, redaction and abuse controls. |
 | tests/adversarial | Hostile input regression cases. |
 
-Dependency direction: transport → tools → application → registry/adapters → public QuantiFi APIs. Core types and errors remain independent.
+Dependency direction: transport → tools → application → registry/adapters → public QuantiFi APIs. Core types and errors remain independent. Only adapters/quanti-fi may import QuantiFi. No internal QuantiFi imports.
 
-Only adapters/quanti-fi may import QuantiFi. No internal QuantiFi imports. A .gitkeep marks a planned directory; remove it when real implementation is added. Do not add placeholder exports that imply a feature works.
+A .gitkeep marks a planned directory; remove it when real implementation is added. Do not add placeholder exports that imply a feature works.
