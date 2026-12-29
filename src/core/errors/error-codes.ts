@@ -1,0 +1,12 @@
+/** Stable service error identifiers exposed through MCP responses. */
+export const QUANTIFI_FI_MCP_ERROR_CODES = [
+  "INVALID_ARGUMENT",
+  "FORMULA_NOT_FOUND",
+  "FORMULA_NOT_IMPLEMENTED",
+  "FORMULA_NOT_VALIDATED",
+  "RESOURCE_LIMIT_EXCEEDED",
+  "DEPENDENCY_ERROR",
+  "INTERNAL_ERROR",
+] as const;
+
+export type QuantiFiMcpErrorCode = (typeof QUANTIFI_FI_MCP_ERROR_CODES)[number];
