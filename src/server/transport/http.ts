@@ -66,6 +66,23 @@ function sendRequestError(response: ServerResponse, error: unknown): void {
   writeJson(response, 500, { error: "INTERNAL_ERROR" }, true);
 }
 
+/**
+ * Reduce configured Host header values to hostnames for the Node middleware guards.
+ * The middleware helpers compare hostnames without ports; the MCP transport below
+ * separately enforces the exact Host header values, including ports.
+ */
+function getAllowedHostnames(hostValues: readonly string[]): string[] {
+  return [...new Set(hostValues.map((hostValue) => new URL(`http://${hostValue}`).hostname.toLowerCase()))];
+}
+
+/**
+ * Reduce configured Origin URLs to hostnames for the Node middleware guard.
+ * The MCP transport separately enforces the exact Origin URLs, including scheme and port.
+ */
+function getAllowedOriginHostnames(originValues: readonly string[]): string[] {
+  return [...new Set(originValues.map((originValue) => new URL(originValue).hostname.toLowerCase()))];
+}
+
 /** Optional dependencies for transport tests and server composition. */
 export interface HttpServerDependencies {
   readonly catalog?: FormulaCatalogPort;
@@ -89,8 +106,10 @@ export function createHttpServer(
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMaxRequests,
   });
-  const validateHost = hostHeaderValidation([...config.allowedHosts]);
-  const validateOrigin = originValidation([...config.allowedOrigins]);
+
+  // Node middleware guards are hostname-based (port-agnostic).
+  const validateHost = hostHeaderValidation(getAllowedHostnames(config.allowedHosts));
+  const validateOrigin = originValidation(getAllowedOriginHostnames(config.allowedOrigins));
 
   const server = createServer((request, response) => {
     void (async (): Promise<void> => {
@@ -132,6 +151,7 @@ export function createHttpServer(
       const transport = new NodeStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableDnsRebindingProtection: true,
+        // The Streamable HTTP transport compares raw Host and Origin headers exactly.
         allowedHosts: [...config.allowedHosts],
         allowedOrigins: [...config.allowedOrigins],
       });
@@ -168,7 +188,7 @@ export function createHttpServer(
 
   server.on("clientError", (_error, socket) => {
     if (socket.writable) {
-      socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+      socket.end("HTTP/1.1 400 Bad Request\\r\\nConnection: close\\r\\n\\r\\n");
     }
   });
 
