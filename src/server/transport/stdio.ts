@@ -3,8 +3,14 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { createMcpServer } from "../create-server.js";
 
 /**
- * Connect a QuantiFi discovery server to the local stdio transport.
+ * Connect an MCP server to the local stdio transport.
+ *
  * Protocol messages remain on stdout; this module intentionally writes no logs.
+ * The server and transport are closed after SIGINT or SIGTERM.
+ *
+ * @param server Configured MCP server; defaults to a server with the standard QuantiFi tools.
+ * @returns A promise that resolves after the transport has connected.
+ * @throws Error When the transport cannot connect to the server.
  */
 export async function startStdioServer(server: McpServer = createMcpServer()): Promise<void> {
   const transport = new StdioServerTransport();

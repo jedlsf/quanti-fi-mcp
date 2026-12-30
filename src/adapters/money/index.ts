@@ -10,6 +10,7 @@ export const MAX_MONEY_AMOUNT_LENGTH = 1_024;
 
 /** Lossless JSON representation of MajikMoney, with amount expressed in minor units. */
 export interface MajikMoneyWireValue {
+  /** Fixed discriminator that identifies this wire object as a MajikMoney value. */
   readonly __type: "MajikMoney";
   /** Canonical integer string containing the amount in minor currency units. */
   readonly amount: string;
@@ -17,7 +18,11 @@ export interface MajikMoneyWireValue {
   readonly currency: string;
 }
 
-/** Returns true only for a runtime MajikMoney instance from the installed package. */
+/**
+ * Checks whether a value is an instance of the installed MajikMoney class.
+ * @param value Unknown value received from an application or wire boundary.
+ * @returns True only for a runtime MajikMoney instance from this package installation.
+ */
 export function isMajikMoney(value: unknown): value is MajikMoney {
   return value instanceof MajikMoney;
 }

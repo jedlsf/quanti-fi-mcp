@@ -17,9 +17,13 @@ import { registerCalculationTools } from "./tools/calculation-tools.js";
 
 /** Dependencies accepted by the MCP server factory. */
 export interface CreateMcpServerOptions {
+  /** Application-owned adapter for the published QuantiFi catalogue. */
   readonly catalog?: FormulaCatalogPort;
+  /** Precomposed catalogue service; when supplied it replaces the default service. */
   readonly catalogService?: CatalogService;
+  /** Trusted static formula registry shared by each per-request MCP server. */
   readonly executorRegistry?: FormulaExecutorRegistry;
+  /** Precomposed calculation service; when supplied it replaces the default service. */
   readonly calculationService?: CalculationService;
 }
 

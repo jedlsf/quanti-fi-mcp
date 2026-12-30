@@ -2,9 +2,13 @@ import { QuantiFiMcpError } from "../core/errors/quanti-fi-mcp-error.js";
 
 /** Public SDK operation identity copied into a trusted static registration. */
 export interface FormulaExecutorPublicApi {
+  /** Exact public package import path for the trusted SDK operation. */
   readonly importPath: string;
+  /** Name of the public SDK export containing the selected member. */
   readonly exportName: string;
+  /** Exact public function or method name invoked by the executor. */
   readonly memberName: string;
+  /** Whether the public operation is a function or static method. */
   readonly memberKind: "function" | "static-method";
 }
 
@@ -34,11 +38,17 @@ export interface FormulaExecutorDefinition<TInput, TResult> {
  * formula-specific parser before invoking the typed implementation.
  */
 export interface RegisteredFormulaExecutor {
+  /** Exact stable formula ID to execute. */
   readonly formulaId: string;
+  /** Public SDK operation identity and import location. */
   readonly publicApi: FormulaExecutorPublicApi;
+  /** Exact required input parameter names in the order expected by the executor. */
   readonly inputParameterNames: readonly string[];
+  /** Policy controlling whether a formula with pending upstream validation may execute. */
   readonly validationPolicy: FormulaValidationPolicy;
+  /** Review rationale recorded for an explicitly permitted pending formula. */
   readonly pendingValidationRationale?: string;
+  /** Calls the statically selected SDK operation with the validated input. */
   execute(value: unknown): Promise<unknown>;
 }
 

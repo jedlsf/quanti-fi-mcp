@@ -3,7 +3,12 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import type { CalculationService } from "../../application/execution/calculation-service.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 
-/** Register the single statically routed calculation tool. */
+/**
+ * Register the statically routed QuantiFi calculation tool.
+ * @param server MCP server that receives the tool registration.
+ * @param calculation Application service that validates and executes supported formulas.
+ * @returns Nothing; the supplied server is updated with the calculation tool.
+ */
 export function registerCalculationTools(
   server: McpServer,
   calculation: CalculationService,
@@ -12,6 +17,7 @@ export function registerCalculationTools(
     "quanti_fi_calculate",
     {
       description: "Execute one explicitly registered QuantiFi formula by its exact stable ID. Only curated operations are callable; implemented but unregistered formulas remain discovery-only.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         formulaId: z.string().trim().min(1).max(128),
         inputs: z.record(z.string(), z.unknown()),

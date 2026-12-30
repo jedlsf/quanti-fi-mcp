@@ -1,13 +1,17 @@
-/** Safe, structured HTTP request telemetry for the remote MCP transport. */
-
+/** Minimum severity accepted by the structured HTTP request logger. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 /** Minimal HTTP request data suitable for operational logs. */
 export interface HttpRequestLogEntry {
+  /** Opaque server-generated identifier for correlating one HTTP request without exposing caller data. */
   readonly requestId: string;
+  /** HTTP method received for the request. */
   readonly method: string;
+  /** Coarse route classification; never the raw URL or query string. */
   readonly route: "mcp" | "other";
+  /** HTTP response status sent to the client. */
   readonly statusCode: number;
+  /** Elapsed request duration measured in milliseconds. */
   readonly durationMs: number;
 }
 

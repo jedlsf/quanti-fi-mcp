@@ -11,4 +11,5 @@ export const QUANTIFI_FI_MCP_ERROR_CODES = [
   "INTERNAL_ERROR",
 ] as const;
 
+/** Stable error-code union returned by the MCP integration. */
 export type QuantiFiMcpErrorCode = (typeof QUANTIFI_FI_MCP_ERROR_CODES)[number];

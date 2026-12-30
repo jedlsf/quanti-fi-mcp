@@ -12,24 +12,35 @@ import type {
 
 /** Options for selecting the domain taxonomy exposed to an MCP client. */
 export interface ListDomainsInput {
+  /** Whether mathematical and shared-foundation domains are included. */
   readonly includeFoundations?: boolean;
+  /** Whether cross-cutting capability domains are included. */
   readonly includeTaxCapability?: boolean;
 }
 
 /** Search inputs for implemented QuantiFi formula discovery. */
 export interface SearchFormulasInput {
+  /** Text used to search formula names, descriptions, and catalogue metadata. */
   readonly query: string;
+  /** Optional exact domain identifier used to narrow catalogue discovery. */
   readonly domainId?: string;
 }
 
 /** Domain information limited to formulas eligible for metadata discovery. */
 export interface QuantiFiMcpDomainSummary {
+  /** Stable identifier assigned by the upstream catalogue. */
   readonly id: string;
+  /** Display name of the domain. */
   readonly name: string;
+  /** Taxonomy category assigned to the domain. */
   readonly category: CatalogDomainCategory;
+  /** Short upstream explanation of the domain. */
   readonly summary: string;
+  /** Optional documented package import path associated with the domain. */
   readonly importPath?: string;
+  /** Number of implemented formulas exposed for discovery in this domain. */
   readonly discoverableFormulaCount: number;
+  /** Number of formulas marked independently validated upstream. */
   readonly validatedFormulaCount: number;
 }
 
@@ -41,15 +52,25 @@ export type QuantiFiMcpCapability =
 
 /** Describes the runtime and the upstream catalogue contract. */
 export interface QuantiFiMcpInfo {
+  /** Stable MCP server identifier returned in server information. */
   readonly name: "quanti-fi";
+  /** Human-readable server name. */
   readonly displayName: "QuantiFi";
+  /** Version of this MCP server implementation. */
   readonly serverVersion: string;
+  /** Package name of the upstream QuantiFi SDK. */
   readonly sdkPackage: "@thezelijah/quanti-fi";
+  /** Installed QuantiFi SDK version reported by this server. */
   readonly sdkVersion: string;
+  /** Version of the upstream catalogue schema. */
   readonly catalogueSchemaVersion: string;
+  /** Total number of implemented formula descriptors available for discovery. */
   readonly discoverableFormulaCount: number;
+  /** Number of operations associated with discoverable formula descriptors. */
   readonly discoverableOperationCount: number;
+  /** Features currently available in the composed MCP server. */
   readonly capabilities: readonly QuantiFiMcpCapability[];
+  /** Whether calculation execution is available in the composed server. */
   readonly calculationExecutionAvailable: boolean;
 }
 
@@ -61,9 +82,13 @@ export interface CatalogServiceOptions {
 
 /** Application API for read-only catalogue discovery. */
 export interface CatalogService {
+  /** Returns server identity, upstream versions, counts, and active capabilities. */
   getInfo(): QuantiFiMcpInfo;
+  /** Lists the selected upstream domains and discoverable formula counts. */
   listDomains(input?: ListDomainsInput): readonly QuantiFiMcpDomainSummary[];
+  /** Searches implemented formula descriptors using the supplied query. */
   searchFormulas(input: SearchFormulasInput): readonly CatalogFormulaDescriptor[];
+  /** Returns the canonical descriptor for one implemented formula ID. */
   describeFormula(formulaId: string): CatalogFormulaDescriptor;
 }
 

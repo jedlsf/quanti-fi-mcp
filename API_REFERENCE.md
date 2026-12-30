@@ -1,172 +1,214 @@
 # API Reference
 
-## Status
-
-This reference describes four discovery tools, one curated calculation tool, the Phase 4 internal adapter APIs, the sessionless HTTP protocol, and the operational endpoints. QuantiFi remains the formula source of truth. The current calculation registry contains four scalar BasicFinance operations only.
+This document describes the MCP tools, accepted inputs, responses, errors, HTTP endpoints, and developer-facing TypeScript exports.
 
 ## Server identity
 
-- MCP name: quanti-fi
-- Display name: QuantiFi
-- QuantiFi package: @thezelijah/quanti-fi@0.2.0
-- Required catalogue schema: 1.0.0
-- Remote transport: MCP Streamable HTTP.
-- Default MCP endpoint: /mcp
-- Liveness endpoint: GET /healthz
-- Readiness endpoint: GET /readyz
-- Local transport: stdio.
+| Item | Value |
+|---|---|
+| MCP server name | `quanti-fi` |
+| Display name | `QuantiFi` |
+| Server version | `0.1.0` |
+| Upstream package | `@thezelijah/quanti-fi@0.2.0` |
+| Catalogue schema | `1.0.0` |
+| Remote transport | MCP Streamable HTTP |
+| Default MCP path | `/mcp` |
+| Local transport | stdio |
 
-## Supported tools
+The server fails during initialization when the installed QuantiFi catalogue schema is not exactly `1.0.0`.
 
-| Tool | Status | Purpose |
-|---|---|---|
-| quanti_fi_get_info | Implemented | Return server, SDK, catalogue, and active capabilities. |
-| quanti_fi_list_domains | Implemented | List domain taxonomy and counts for implemented formulas. |
-| quanti_fi_search_formulas | Implemented | Search implemented formula metadata. |
-| quanti_fi_describe_formula | Implemented | Retrieve one implemented formula descriptor by exact ID. |
-| quanti_fi_calculate | Implemented | Execute one explicitly registered formula by exact stable ID. |
+## MCP tools
 
-## quanti_fi_get_info
+### `quanti_fi_get_info`
 
-Input: empty object.
+**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and supported capabilities.
 
-Output includes server identity/version, exact SDK and catalogue versions, discoverable formula/operation counts, capabilities, and calculationExecutionAvailable. The calculation flag is true only when the composed server contains at least one static executor.
+**Input:** Empty object.
 
-## quanti_fi_list_domains
+The result includes `calculationExecutionAvailable`. It is true only when the composed server has at least one static formula executor.
 
-Optional inputs:
-- includeFoundations: boolean, default true.
-- includeTaxCapability: boolean, default true.
+### `quanti_fi_list_domains`
 
-Each returned domain contains its upstream ID, name, category, summary, optional public import path, discoverableFormulaCount for implemented formulas, and independently validatedFormulaCount.
+**Purpose:** List the upstream financial and mathematical domain taxonomy.
 
-## quanti_fi_search_formulas
+**Inputs:**
 
-Inputs:
-- query: required, trimmed, non-empty string, maximum 200 characters.
-- domainId: optional exact domain identifier, maximum 64 characters.
+| Field | Type | Required | Default | Meaning |
+|---|---|---:|---:|---|
+| `includeFoundations` | boolean | No | `true` | Include mathematical and shared-foundation domains. |
+| `includeTaxCapability` | boolean | No | `true` | Include cross-cutting capability domains. |
 
-Only descriptors with upstream implementationStatus implemented are returned. The results preserve validationStatus exactly; implemented does not imply validated.
+Each item includes the upstream ID, name, category, summary, optional public import path, number of discoverable implemented formulas, and independently validated formula count.
 
-## quanti_fi_describe_formula
+### `quanti_fi_search_formulas`
 
-Input:
-- formulaId: exact stable formula ID, trimmed, maximum 128 characters.
+**Purpose:** Search formula metadata.
 
-Returns the canonical descriptor only when the formula exists and its implementation status is implemented. Unvalidated formulas remain discoverable with their original validation status.
+**Inputs:**
 
-## quanti_fi_calculate
+| Field | Type | Required | Limit |
+|---|---|---:|---:|
+| `query` | string | Yes | 1–200 characters after trimming |
+| `domainId` | string | No | 1–64 characters when supplied |
 
-Input schema:
+Search returns only descriptors whose upstream `implementationStatus` is `implemented`. It preserves the upstream `validationStatus`; an implemented formula is not necessarily validated.
+
+### `quanti_fi_describe_formula`
+
+**Purpose:** Retrieve the canonical upstream descriptor for one formula.
+
+**Input:**
+
+| Field | Type | Required | Limit |
+|---|---|---:|---:|
+| `formulaId` | string | Yes | 1–128 characters after trimming |
+
+The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; known descriptors that are not implemented return `FORMULA_NOT_IMPLEMENTED`.
+
+### `quanti_fi_calculate`
+
+**Purpose:** Execute one formula that has been explicitly added to the trusted static registry.
+
+**Input shape:**
 
 ~~~json
 {
-  "formulaId": "BF.CAGR",
+  "formulaId": "BF.RATIO",
   "inputs": {
-    "beginningValue": "100",
-    "endingValue": "150",
-    "periods": "3"
+    "numerator": "3",
+    "denominator": "2"
   }
 }
 ~~~
 
-The top-level object is strict. Inputs must be an object, not an array or scalar. Every formula has a separate strict parser, rejects unknown fields, and accepts decimal strings only for scalar numeric parameters. JSON number inputs are rejected.
+The top-level object is strict. `inputs` must be a plain JSON object. Each formula has its own strict input schema. Unknown fields, missing fields, JSON number values, non-decimal strings, and unsupported formula IDs are rejected.
 
-### Registered formulas
+**Currently registered formulas:**
 
-| Formula ID | Static SDK operation | Required input fields |
+| Formula ID | Static QuantiFi operation | Required input fields |
 |---|---|---|
-| BF.CAGR | BasicFinance.cagr | beginningValue, endingValue, periods |
-| BF.PERCENTAGE_CHANGE | BasicFinance.percentageChange | previous, current |
-| BF.RATIO | BasicFinance.ratio | numerator, denominator |
-| BF.DISCOUNT_FACTOR | BasicFinance.discountFactor | ratePerPeriod, periods |
+| `BF.CAGR` | `BasicFinance.cagr` | `beginningValue`, `endingValue`, `periods` |
+| `BF.PERCENTAGE_CHANGE` | `BasicFinance.percentageChange` | `previous`, `current` |
+| `BF.RATIO` | `BasicFinance.ratio` | `numerator`, `denominator` |
+| `BF.DISCOUNT_FACTOR` | `BasicFinance.discountFactor` | `ratePerPeriod`, `periods` |
 
-All handlers call statically imported QuantiFi methods through the QuantiFi adapter. Before execution, the service verifies that the upstream descriptor is implemented, directly compatible, exact-mapped, and still matches the registered public API identity and ordered required parameter names.
+Every scalar input must be a decimal string. The handler calls a statically imported public QuantiFi SDK operation. Before running, the service checks that the upstream descriptor is implemented, uses direct compatibility and exact operation mapping, and still matches the registered API identity and ordered input parameters.
 
-### Response
+**Successful result fields:**
 
-Successful responses contain:
-- formulaId: canonical formula ID.
-- formulaName: upstream formula name.
-- validationStatus: exact upstream validation state.
-- validationNotice: present when the formula's validation status is pending.
-- result: normalized JSON-safe SDK result. Decimal results are decimal strings.
+| Field | Meaning |
+|---|---|
+| `formulaId` | Canonical upstream formula ID. |
+| `formulaName` | Upstream formula name. |
+| `validationStatus` | Upstream validation state, returned without modification. |
+| `validationNotice` | Present when independent validation is still pending. |
+| `result` | Bounded JSON-safe result. Decimal values are represented as strings. |
 
-The four initial formulas are individually opted in while their upstream validation status remains pending. The response makes this status explicit. The opt-in does not change the upstream catalogue status or claim independent validation.
+All four current registrations have upstream `validationStatus: "pending"`. Each registration has a specific allow-pending rationale, and each successful response discloses that validation remains pending. This is not an independent validation claim.
 
-### Unregistered formulas
+An implemented formula absent from the registry remains discovery-only and returns `FORMULA_NOT_EXECUTABLE` when a calculation is requested.
 
-A formula may be discoverable but not executable. Any implemented formula absent from the static registry returns FORMULA_NOT_EXECUTABLE. Catalogue metadata cannot create or select an executor.
+## Tool behavior annotations
 
-### Resource budgets
+Every tool advertises explicit behavior hints to MCP clients:
 
-- Normalized calculation input: maximum 16,384 UTF-8 JSON bytes.
-- Concurrent calculations: maximum 4 across the entire Node process, including separate stateless HTTP request handlers.
-- Execution deadline: maximum 2,500 ms, measured by the parent and including worker startup and IPC. A synchronous runaway worker is terminated by the parent.
-- Aggregate serialized output: maximum 131,072 UTF-8 JSON bytes.
-- Worker V8 old-space: 64 MiB per calculation process.
-- Existing recursive serialization limits remain in force: depth 32, 10,000 nodes, collection length 1,000, and general string length 65,536.
-- Decimal and BigInt adapter text: maximum 1,024 characters.
+| Annotation | Value | Meaning |
+|---|---:|---|
+| `readOnlyHint` | `true` | Discovery and calculation do not change stored data or external systems. |
+| `destructiveHint` | `false` | The tools do not delete, overwrite, or mutate user data. |
+| `openWorldHint` | `false` | The tools use the bundled QuantiFi catalogue and local SDK operations; they do not query public networks or open-ended external entities. |
 
-Each call runs in a fresh child process. The child receives only a JSON envelope containing formulaId and normalized inputs. It resolves the formula ID through the statically imported default registry; it does not accept a caller-selected module, export, member name, expression, or command. Worker stdout/stderr are suppressed and the environment is allowlisted.
+These are descriptive client hints, not security controls. The server still validates requests and enforces its own execution boundaries.
 
-The 64 MiB setting applies only to the V8 old-generation heap. It is not a total resident-set-size, native-memory, external-buffer, or operating-system limit. Deployment-level CPU and memory quotas remain required for hosted execution.
-
-### Error handling and redaction
-
-Worker failures return only an allowlisted stable error code. The parent maps those codes to fixed public messages. Worker exception messages, causes, details, diagnostics, stack traces, stdout, and stderr are not forwarded. Malformed, duplicate, or unexpected IPC responses fail closed as DEPENDENCY_ERROR.
-
-## Catalogue compatibility
-
-The installed package must expose FORMULA_CATALOG_SCHEMA_VERSION = 1.0.0. A different schema version fails server initialization with CATALOG_SCHEMA_INCOMPATIBLE.
-
-## Error contract
+## Error codes
 
 | Code | Meaning |
 |---|---|
-| INVALID_ARGUMENT | Input violates the declared contract. |
-| CATALOG_SCHEMA_INCOMPATIBLE | The upstream catalogue schema is not supported. |
-| FORMULA_NOT_FOUND | Formula ID is absent from the catalogue. |
-| FORMULA_NOT_IMPLEMENTED | Formula exists but is not marked implemented. |
-| FORMULA_NOT_EXECUTABLE | Formula is implemented but has no matching approved static executor. |
-| FORMULA_NOT_VALIDATED | Formula validation is pending and that registration has not opted in. |
-| RESOURCE_LIMIT_EXCEEDED | A configured request or execution budget was exceeded. |
-| DEPENDENCY_ERROR | An upstream SDK or isolated worker operation failed. |
-| INTERNAL_ERROR | Unexpected service error; internal details are withheld. |
+| `INVALID_ARGUMENT` | The request does not match the accepted input contract. |
+| `CATALOG_SCHEMA_INCOMPATIBLE` | The installed upstream catalogue schema is unsupported. |
+| `FORMULA_NOT_FOUND` | The formula ID does not exist in the upstream catalogue. |
+| `FORMULA_NOT_IMPLEMENTED` | The formula exists but is not marked implemented. |
+| `FORMULA_NOT_EXECUTABLE` | The formula has no matching approved static executor. |
+| `FORMULA_NOT_VALIDATED` | The formula is pending validation and its registration does not permit execution. |
+| `RESOURCE_LIMIT_EXCEEDED` | A request, calculation, serialization, concurrency, or execution limit was exceeded. |
+| `DEPENDENCY_ERROR` | An upstream SDK or isolated worker operation failed. |
+| `INTERNAL_ERROR` | An unexpected internal error occurred. Details are withheld. |
 
-Public errors never include stack traces, environment values, secrets, headers, or raw financial payloads.
+Public errors do not include stack traces, environment values, secrets, headers, raw financial payloads, or worker diagnostics.
 
-## HTTP behavior
+## Resource limits
 
-- POST /mcp: Streamable HTTP request handling.
-- GET /mcp: Streamable HTTP GET handling where supported by MCP.
-- DELETE /mcp: Streamable HTTP session handling; the server uses sessionless transports.
-- GET /healthz: minimal liveness response. Returns HTTP 200 and { status: "ok", service: "quanti-fi" } while the process can respond.
-- GET /readyz: readiness response. Returns HTTP 200 and { status: "ready", service: "quanti-fi" } after the listener starts; returns HTTP 503 and status "not_ready" after shutdown begins.
-- /healthz and /readyz intentionally bypass Host/Origin validation for platform probes. They disclose no environment, dependency, or calculation data. All MCP and other routes remain protected by the configured Host/Origin checks.
+| Boundary | Limit |
+|---|---:|
+| HTTP request body | 65,536 bytes by default; configurable from 1 KiB to 1 MiB |
+| Normalized calculation input | 16,384 bytes |
+| Concurrent calculations | 4 per Node process |
+| Calculation wall-clock deadline | 2,500 ms, including worker startup and IPC |
+| Aggregate calculation output | 131,072 bytes |
+| Worker V8 old-space | 64 MiB |
+| Recursive JSON depth | 32 |
+| Recursive JSON nodes | 10,000 |
+| Array/object collection length | 1,000 |
+| General string length | 65,536 characters |
+| Decimal and BigInt text length | 1,024 characters |
+
+The 64 MiB worker setting is a V8 old-space limit only. It does not cap total resident memory, native allocations, or external buffers. Hosted deployments must also enforce container or operating-system CPU and memory quotas.
+
+Each calculation runs in a fresh child process. The parent enforces the deadline and terminates the child on timeout or protocol failure. Worker IPC uses a strict JSON envelope and an allowlisted environment. Worker standard output and standard error are ignored.
+
+## HTTP endpoints
+
+| Method and path | Behavior |
+|---|---|
+| `POST /mcp` | Streamable HTTP MCP requests. |
+| `GET /mcp` | Streamable HTTP GET where supported by the MCP transport. |
+| `DELETE /mcp` | Session handling; the service itself is sessionless. |
+| `GET /healthz` | Minimal liveness response. |
+| `GET /readyz` | Readiness response; returns 503 after shutdown begins. |
+
+The service creates a fresh MCP server and transport for each HTTP request while reusing application services and the process-wide calculation gate. Health and readiness endpoints bypass Host/Origin checks for platform probes and disclose only fixed status information. MCP and other application routes remain guarded.
+
+HTTP behavior:
+
 - Unknown routes return 404.
-- Oversized HTTP request bodies return 413.
-- Invalid Host or Origin headers return 403; requests without Origin are permitted.
-- Rate-limited peers receive 429.
-- Successful ordinary HTTP responses include an opaque x-request-id header. Platform probe requests are not request-logged.
+- Oversized request bodies return 413.
+- Invalid Host or Origin values return 403.
+- Rate-limited peers return 429.
+- Ordinary HTTP responses include an opaque `x-request-id`.
+- Health/readiness probes are excluded from completion logs.
 
-The HTTP service remains sessionless: each MCP request creates a new MCP server/transport pair while application services and the process-wide execution gate are shared for the lifetime of the HTTP server.
+Structured HTTP logs contain only severity, fixed service/message values, request ID, method, route class, status, and duration. They exclude request data, formula values, caller headers, cookies, remote IP addresses, and exception diagnostics.
 
-## Structured request logs
+## Configuration
 
-The HTTP transport emits one JSON log record when an ordinary request completes. The record contains only severity, message, service name, opaque request ID, method, route class (mcp or other), status code, and duration in milliseconds. Health/readiness probes are excluded. Request and calculation bodies, formula IDs/inputs/results, remote IP addresses, headers, cookies, authorization values, exception text, and stack traces are not logged.
-
-## Precision-safe adapter APIs
-
-These TypeScript APIs are exported from the package entrypoint for application and execution layers. They are not MCP tools.
-
-| Adapter | Public exports | Wire contract |
+| Environment variable | Default | Purpose |
 |---|---|---|
-| MajikMoney | serializeMajikMoney, deserializeMajikMoney, isMajikMoney | Type marker, integer minor-unit amount string, explicit supported ISO 4217 code. |
-| QuantiFi Decimal | serializeQuantiFiDecimal, deserializeQuantiFiDecimal, isQuantiFiDecimal | Finite decimal string only; uses the public QuantiFi numeric context. |
-| Dates | serializeDateOnly, deserializeDateOnly, serializeIsoDateTime, deserializeIsoDateTime | Validated YYYY-MM-DD or timezone-qualified ISO date-time with at most millisecond precision. |
-| Units and quantities | serializeUnitDefinition, deserializeUnitDefinition, serializeQuantity, deserializeQuantity | Explicit SI dimension exponents and decimal-string scale, offset, and quantity value. |
-| BigInt | serializeBigInt, deserializeBigInt | Canonical signed base-10 string. |
-| Generic results | serializeMcpResult | Bounded recursive JSON conversion for supported primitives, arrays, plain records, and supported runtime values. |
+| `NODE_ENV` | `development` | Runtime mode. |
+| `PORT` | `8080` | HTTP listening port. |
+| `HOST` | `127.0.0.1` | HTTP bind address. |
+| `MCP_TRANSPORT` | `http` | `http` or `stdio`. |
+| `MCP_ENDPOINT_PATH` | `/mcp` | MCP HTTP endpoint path. |
+| `MCP_ALLOWED_HOSTS` | Local Host values derived from `PORT` | Exact Host header allowlist. |
+| `MCP_ALLOWED_ORIGINS` | Local HTTP Origins derived from `PORT` | Exact Origin allowlist. |
+| `MAX_REQUEST_BYTES` | `65536` | HTTP body limit. |
+| `REQUEST_TIMEOUT_MS` | `30000` | HTTP request timeout. |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window. |
+| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests per window and direct socket peer. |
+| `LOG_LEVEL` | `info` | Structured log threshold. |
 
-The explicit registry exports createRegisteredFormulaExecutor() and createFormulaExecutorRegistry(). The default registry is populated only by four explicit Phase 5 application registrations. No tool or registration is generated from the catalogue.
+The rate limiter is in-memory and per process. Forwarded IP headers are not trusted.
+
+## TypeScript entrypoint
+
+The source entrypoint at `src/index.ts` exports the integration's developer-facing types and helpers. The repository package is not currently published to npm; these exports are available when working from the source tree or a built distribution.
+
+The entrypoint includes:
+
+- Configuration and server factories: `parseConfig`, `createMcpServer`, `createHttpServer`, `listenHttpServer`, `startStdioServer`, and `main`.
+- Application services: `createCatalogService`, `createCalculationService`, and `createDefaultFormulaExecutorRegistry`.
+- Catalogue and execution contracts: `FormulaCatalogPort`, `CatalogService`, `CalculationService`, and related descriptor/result types.
+- Precision-safe adapters for MajikMoney, QuantiFi Decimal, dates, units, quantities, BigInt, and generic MCP results.
+- Security helpers for rate limiting and bounded JSON request parsing.
+- Stable integration error codes and `QuantiFiMcpError`.
+
+See [Installation Guide](INSTALLATION_GUIDE.md) for copy-ready examples and [Architecture](docs/ARCHITECTURE.md) for component responsibilities.

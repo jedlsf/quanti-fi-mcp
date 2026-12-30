@@ -18,17 +18,25 @@ import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 
 /** Wire-safe unit definition; all coefficients remain decimal strings. */
 export interface UnitDefinitionWireValue {
+  /** Stable unit identifier used by the upstream unit system. */
   readonly id: string;
+  /** Human-readable unit symbol. */
   readonly symbol: string;
+  /** SI base-dimension exponents that define the unit's physical dimension. */
   readonly dimension: UnitDimension;
+  /** Decimal-string multiplier that converts the unit into its base unit. */
   readonly scaleToBase: string;
+  /** Decimal-string offset used for affine unit conversion. */
   readonly offsetToBase: string;
+  /** Whether the unit includes a non-zero offset. */
   readonly isAffine: boolean;
 }
 
 /** Wire-safe quantity with an explicit unit definition. */
 export interface QuantityWireValue {
+  /** Decimal-string quantity value in the supplied unit. */
   readonly value: string;
+  /** Complete unit definition associated with the quantity. */
   readonly unit: UnitDefinitionWireValue;
 }
 
@@ -42,7 +50,11 @@ const SI_DIMENSIONS: readonly SIBaseDimension[] = [
   "luminousIntensity",
 ];
 
-/** Returns true for a Decimal instance recognized by QuantiFi's public constructor. */
+/**
+ * Checks whether a value is a Decimal instance created by QuantiFi's public numeric API.
+ * @param value Unknown value received from an application or wire boundary.
+ * @returns True only for an instance recognized by the installed QuantiFi Decimal constructor.
+ */
 export function isQuantiFiDecimal(value: unknown): value is QuantiFiDecimalInstance {
   return value instanceof QuantiFiDecimal;
 }
@@ -97,7 +109,12 @@ export function deserializeQuantiFiDecimal(value: unknown): QuantiFiDecimalInsta
   }
 }
 
-/** Validates and returns a QuantiFi DateOnly value in YYYY-MM-DD format. */
+/**
+ * Validates and serializes a QuantiFi DateOnly value without timezone conversion.
+ * @param value Date-only string or branded DateOnly value.
+ * @returns Validated calendar date in YYYY-MM-DD format.
+ * @throws QuantiFiMcpError When the input is not a valid calendar date.
+ */
 export function serializeDateOnly(value: string | DateOnly): string {
   try {
     return parseDateOnly(value);
@@ -319,7 +336,12 @@ export function deserializeUnitDefinition(value: unknown): UnitDefinition {
   }
 }
 
-/** Serializes a QuantiFi quantity, including its explicit unit definition. */
+/**
+ * Serializes a QuantiFi quantity, including its explicit unit definition.
+ * @param value Quantity whose numeric value and unit should be preserved.
+ * @returns Immutable wire representation with decimal-string value and unit metadata.
+ * @throws QuantiFiMcpError When the quantity or one of its unit values is invalid.
+ */
 export function serializeQuantity(value: Quantity): QuantityWireValue {
   if (typeof value !== "object" || value === null) {
     throw invalidArgument("Quantity must be an object.");

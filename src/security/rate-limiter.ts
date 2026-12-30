@@ -5,21 +5,33 @@ interface RateLimitRecord {
 
 /** Options for a bounded fixed-window rate limiter. */
 export interface FixedWindowRateLimiterOptions {
+  /** Length of one rate-limit window in milliseconds. */
   readonly windowMs: number;
+  /** Maximum allowed requests per identity during one window. */
   readonly maxRequests: number;
+  /** Maximum number of identities stored before new identities are rejected. */
   readonly maxTrackedIdentities?: number;
+  /** Optional clock function, useful for deterministic tests. */
   readonly now?: () => number;
 }
 
 /** Minimal rate-limiter port used by the HTTP transport. */
 export interface RateLimiter {
+  /** Checks and records one request for the supplied direct-peer identity. */
   allow(identity: string): boolean;
+  /** Current number of identities held in the in-memory limiter. */
   readonly trackedIdentityCount: number;
 }
 
 /**
  * Creates a bounded in-memory fixed-window rate limiter.
- * New identities are rejected when the map is full and no expired entry can be reclaimed.
+ *
+ * The limiter is local to one Node process. New identities are rejected when
+ * the tracking map is full and no expired entry can be reclaimed.
+ *
+ * @param options Window duration, per-identity request cap, and optional test settings.
+ * @returns Rate limiter with exact identity checks and no queue.
+ * @throws RangeError When a configured window, request, or identity limit is invalid.
  */
 export function createFixedWindowRateLimiter(options: FixedWindowRateLimiterOptions): RateLimiter {
   const { windowMs, maxRequests } = options;
