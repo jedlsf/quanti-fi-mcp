@@ -6,7 +6,7 @@
 | 1 | Upstream QuantiFi formula catalogue | Complete — QuantiFi 0.2.0 |
 | 2 | MCP server factory and Streamable HTTP / stdio transports | Implemented in this PR |
 | 3 | Catalogue adapter, compatibility checks and discovery | Implemented in this PR |
-| 4 | Precision-safe adapters and explicit executor registry | Planned |
+| 4 | Precision-safe adapters and explicit executor registry foundation | Implemented in this PR — verification pending |
 | 5 | Calculation tool registration and typed execution | Planned |
 | 6 | Security hardening, resource controls and adversarial coverage | Planned |
 | 7 | Protocol-level end-to-end tests and developer documentation | Planned |
@@ -34,9 +34,19 @@ This PR delivers:
 
 Acceptance requires the discovery tools, transports, contract tests, and docs to land together. This phase does not provide calculation execution.
 
-## Phase 4 — Typed adapters
+## Phase 4 — Typed adapters and registry foundation
 
-Deliver Decimal, MajikMoney, BigInt, date, unit, and structured-model wire adapters. Each conversion must be loss-preserving, explicitly bounded, and covered by round-trip tests.
+This PR delivers:
+
+- QuantiFi Decimal serialization and reconstruction through the public SDK numeric API, using bounded decimal strings only.
+- MajikMoney serialization and reconstruction through the public MajikMoney API, using exact minor-unit strings and explicit ISO currency codes.
+- Canonical BigInt base-10 string conversion with length limits.
+- DateOnly calendar validation and timezone-qualified ISO date-time conversion without sub-millisecond truncation.
+- Explicit UnitDefinition and Quantity wire adapters using QuantiFi's public constructors, dimension vectors, decimal coefficients, and affine consistency checks.
+- A bounded recursive MCP result serializer for JSON primitives, plain records, arrays, dates, and supported financial/numeric values.
+- A static exact formula-ID registry and typed parser/executor wrapper. The registry is empty by default and is never generated from catalogue metadata.
+
+No production formula is registered and no calculation MCP tool is added. Phase 5 owns formula-specific validation, reviewed registrations, parity tests, and the calculation tool.
 
 ## Phase 5 — Calculation tools
 
