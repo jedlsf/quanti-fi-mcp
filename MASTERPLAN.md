@@ -36,7 +36,7 @@ The discovery server consumes the published `@thezelijah/quanti-fi@0.2.0` catalo
 - Cross-cutting Tax capability.
 - Formula metadata discovery from upstream QuantiFi catalogue.
 - Future typed execution of approved public QuantiFi APIs.
-- Future precision-safe adapters.
+- Precision-safe typed adapters and static executor registry foundation (Phase 4).
 - Vitest unit, integration, contract, security and adversarial tests.
 - Cloud Run deployment and public MCP publication.
 
@@ -50,11 +50,11 @@ Live market data, brokerage, trading, payment processing, custody, accounting le
 
 QuantiFi 0.2.0 provides a machine-readable, versioned catalogue with stable IDs, domain definitions, typed parameter/return metadata, public API references, assumptions/conventions, and implementation/validation states.
 
-### B. MCP server and transports — this phase
+### B. MCP server and transports — complete in merged PR #2
 
 Implement the official MCP SDK v2 server, stateless Streamable HTTP, local stdio, health check, validated configuration, graceful shutdown, and request controls.
 
-### C. Catalogue integration — this phase
+### C. Catalogue integration — complete in merged PR #2
 
 Consume the public QuantiFi catalogue API, check schema compatibility, and expose info, domain listing, implemented-formula search and exact formula description. The service never constructs a second formula catalogue.
 
@@ -82,7 +82,7 @@ Containerize, deploy a staging revision to Cloud Run, smoke-test the remote MCP 
 - Streamable HTTP remotely and stdio locally.
 - Zod 4.
 - Vitest.
-- Published QuantiFi SDK and MajikMoney for the future money adapter.
+- Published QuantiFi SDK and MajikMoney, with explicit adapter ownership boundaries.
 - Google Cloud Run target.
 - No persistence in the initial service.
 
