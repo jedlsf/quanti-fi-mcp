@@ -240,5 +240,6 @@ describe("stateless HTTP transport", () => {
     const callResult = called.result as { structuredContent?: Record<string, unknown> };
     expect(callResult.structuredContent?.name).toBe("quanti-fi");
     expect(callResult.structuredContent?.calculationExecutionAvailable).toBe(true);
+    expect(callResult.structuredContent?.capabilities).toContain("formula.calculation");
   });
 });

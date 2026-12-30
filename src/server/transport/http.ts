@@ -31,6 +31,7 @@ import {
   RequestBodyTooLargeError,
 } from "../../security/request-body.js";
 import { createFixedWindowRateLimiter } from "../../security/rate-limiter.js";
+import type { FormulaExecutorRegistry } from "../../registry/executor-registry.js";
 
 const HEALTH_PATH = "/healthz";
 const READINESS_PATH = "/readyz";
@@ -135,6 +136,7 @@ function getAllowedOriginHostnames(originValues: readonly string[]): string[] {
 export interface HttpServerDependencies {
   readonly catalog?: FormulaCatalogPort;
   readonly catalogService?: CatalogService;
+  readonly executorRegistry?: FormulaExecutorRegistry;
   readonly calculationService?: CalculationService;
 }
 
@@ -156,9 +158,12 @@ export function createHttpServer(
   dependencies: HttpServerDependencies = {},
 ): Server {
   const catalog = dependencies.catalog ?? createQuantiFiCatalogAdapter();
-  const catalogService = dependencies.catalogService ?? createCatalogService(catalog);
+  const executorRegistry = dependencies.executorRegistry ?? createDefaultFormulaExecutorRegistry();
+  const catalogService = dependencies.catalogService ?? createCatalogService(catalog, {
+    calculationExecutionAvailable: executorRegistry.listFormulaIds().length > 0,
+  });
   const calculationService = dependencies.calculationService
-    ?? createCalculationService(catalog, createDefaultFormulaExecutorRegistry());
+    ?? createCalculationService(catalog, executorRegistry);
   const limiter = createFixedWindowRateLimiter({
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMaxRequests,
@@ -215,7 +220,7 @@ export function createHttpServer(
         );
       }
 
-      const mcpServer = createMcpServer({ catalogService, calculationService });
+      const mcpServer = createMcpServer({ catalogService, calculationService, executorRegistry });
       const transport = new NodeStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableDnsRebindingProtection: true,
