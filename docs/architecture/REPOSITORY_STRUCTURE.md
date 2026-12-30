@@ -15,9 +15,9 @@ quanti-fi-mcp/
 ├── skills/quanti-fi-assistant/SKILL.md
 ├── src/
 │   ├── adapters/
-│   │   ├── money/README.md
-│   │   ├── quanti-fi/catalog.ts
-│   │   └── serialization/README.md
+│   │   ├── money/index.ts + README.md
+│   │   ├── quanti-fi/catalog.ts + values.ts + README.md
+│   │   └── serialization/index.ts + README.md
 │   ├── application/
 │   │   ├── catalog/catalog-port.ts
 │   │   ├── catalog/catalog-service.ts
@@ -29,7 +29,7 @@ quanti-fi-mcp/
 │   │   ├── errors/
 │   │   └── types/
 │   ├── observability/
-│   ├── registry/
+│   ├── registry/executor-registry.ts + README.md
 │   ├── security/
 │   │   ├── rate-limiter.ts
 │   │   └── request-body.ts
@@ -47,6 +47,8 @@ quanti-fi-mcp/
     ├── integration/http-transport.test.ts
     ├── security/
     └── unit/
+        ├── adapters/
+        ├── registry/
         ├── application/catalog/catalog-service.test.ts
         ├── config/env.test.ts
         ├── core/errors/
@@ -77,6 +79,6 @@ quanti-fi-mcp/
 | tests/security | Limits, redaction and abuse controls. |
 | tests/adversarial | Hostile-input regression cases. |
 
-Dependency direction: transport → tools → application → ports/adapters → public QuantiFi catalogue API. Core types and errors remain independent. Only `src/adapters/quanti-fi` may import QuantiFi. No internal QuantiFi imports.
+Dependency direction: transport → tools → application → ports/adapters → public QuantiFi catalogue API. Core types and errors remain independent. Only `src/adapters/quanti-fi` may import QuantiFi; only `src/adapters/money` may import MajikMoney; only `src/adapters/serialization` owns generic JSON result serialization. No internal QuantiFi imports.
 
 Planned folders without implementations remain clearly marked by README or `.gitkeep`; they do not imply executable behavior.
