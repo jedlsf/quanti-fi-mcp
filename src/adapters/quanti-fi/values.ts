@@ -44,7 +44,7 @@ const SI_DIMENSIONS: readonly SIBaseDimension[] = [
 
 /** Returns true for a Decimal instance recognized by QuantiFi's public constructor. */
 export function isQuantiFiDecimal(value: unknown): value is QuantiFiDecimalInstance {
-  return QuantiFiDecimal.isDecimal(value);
+  return value instanceof QuantiFiDecimal;
 }
 
 /**
@@ -88,7 +88,15 @@ export function deserializeQuantiFiDecimal(value: unknown): QuantiFiDecimalInsta
 
 /** Validates and returns a QuantiFi DateOnly value in YYYY-MM-DD format. */
 export function serializeDateOnly(value: string | DateOnly): string {
-  return parseDateOnly(value);
+  try {
+    return parseDateOnly(value);
+  } catch (cause) {
+    throw new QuantiFiMcpError({
+      code: "INVALID_ARGUMENT",
+      message: "DateOnly value is invalid.",
+      cause,
+    });
+  }
 }
 
 /**
@@ -257,20 +265,37 @@ export function deserializeUnitDefinition(value: unknown): UnitDefinition {
     throw invalidArgument("Unit wire value has an invalid shape.");
   }
 
-  const dimension = parseDimension(value.dimension);
-  const scaleToBase = deserializeQuantiFiDecimal(value.scaleToBase);
-  const offsetToBase = deserializeQuantiFiDecimal(value.offsetToBase);
+  const id = readDataProperty(value, "id");
+  const symbol = readDataProperty(value, "symbol");
+  const dimensionValue = readDataProperty(value, "dimension");
+  const scaleValue = readDataProperty(value, "scaleToBase");
+  const offsetValue = readDataProperty(value, "offsetToBase");
+  const affineValue = readDataProperty(value, "isAffine");
+
+  if (
+    typeof id !== "string" ||
+    typeof symbol !== "string" ||
+    typeof scaleValue !== "string" ||
+    typeof offsetValue !== "string" ||
+    typeof affineValue !== "boolean"
+  ) {
+    throw invalidArgument("Unit wire value has an invalid shape.");
+  }
+
+  const dimension = parseDimension(dimensionValue);
+  const scaleToBase = deserializeQuantiFiDecimal(scaleValue);
+  const offsetToBase = deserializeQuantiFiDecimal(offsetValue);
 
   try {
     const unit = createUnit({
-      id: value.id,
-      symbol: value.symbol,
+      id,
+      symbol,
       dimension,
       scaleToBase: scaleToBase.toString(),
       offsetToBase: offsetToBase.toString(),
     });
 
-    if (unit.isAffine !== value.isAffine) {
+    if (unit.isAffine !== affineValue) {
       throw invalidArgument("Unit affine metadata does not match its offset.");
     }
     return unit;
@@ -311,8 +336,13 @@ export function deserializeQuantity(value: unknown): Quantity {
     throw invalidArgument("Quantity wire value has an invalid shape.");
   }
 
-  const decimal = deserializeQuantiFiDecimal(value.value);
-  const unit = deserializeUnitDefinition(value.unit);
+  const quantityValue = readDataProperty(value, "value");
+  const unitValue = readDataProperty(value, "unit");
+  if (typeof quantityValue !== "string") {
+    throw invalidArgument("Quantity value must be a decimal string.");
+  }
+  const decimal = deserializeQuantiFiDecimal(quantityValue);
+  const unit = deserializeUnitDefinition(unitValue);
 
   try {
     return createQuantity({ value: decimal.toString(), unit });
@@ -331,8 +361,13 @@ function parseDimension(value: unknown): UnitDimension {
     throw invalidArgument("Unit dimension must be a plain object.");
   }
 
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    throw invalidArgument("Unit dimension cannot contain symbol-keyed properties.");
+  }
+
   const dimension: Partial<Record<SIBaseDimension, number>> = {};
-  for (const [key, exponent] of Object.entries(value)) {
+  for (const key of Object.keys(value)) {
+    const exponent = readDataProperty(value, key);
     if (!SI_DIMENSIONS.includes(key as SIBaseDimension) || typeof exponent !== "number" || !Number.isSafeInteger(exponent)) {
       throw invalidArgument("Unit dimension contains an unsupported key or exponent.");
     }
@@ -352,7 +387,19 @@ function assertDecimalTextLength(value: string): void {
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   const actual = Object.keys(value);
-  return actual.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+  return (
+    Object.getOwnPropertySymbols(value).length === 0 &&
+    actual.length === keys.length &&
+    keys.every((key) => Object.hasOwn(value, key))
+  );
+}
+
+function readDataProperty(value: Record<string, unknown>, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (descriptor === undefined || !("value" in descriptor)) {
+    throw invalidArgument("Wire objects must contain data properties only.");
+  }
+  return descriptor.value;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
