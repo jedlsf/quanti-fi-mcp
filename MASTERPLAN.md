@@ -21,7 +21,7 @@ ChatGPT provides the conversational interface and reasoning. QuantiFi owns formu
 
 - Phases 0–3: merged and implemented.
 - Phase 4: adapter and registry foundation merged in PR #3. Verification is still pending; see docs/verification/PHASE_4_VERIFICATION.md.
-- Phase 5: typed calculation surface is implemented on the current feature branch, with verification pending. It registers four scalar BasicFinance formulas and exposes one quanti_fi_calculate tool.
+- Phase 5: typed calculation surface is proposed in open PR #4, with verification pending. It registers four scalar BasicFinance formulas and exposes one quanti_fi_calculate tool.
 - Phase 6 onward: security hardening, protocol-level end-to-end tests, deployment and public release remain planned.
 
 ## Current capabilities
