@@ -2,7 +2,7 @@
 
 ## Status
 
-This reference describes the implemented discovery surface for this phase. The server exposes formula metadata only. It does not execute calculations.
+This reference describes the four implemented discovery tools and the Phase 4 internal adapter APIs. The MCP server exposes formula metadata only and does not execute calculations.
 
 ## Server identity
 
@@ -129,6 +129,23 @@ Public errors never include stack traces, environment values, secrets, headers, 
 - Invalid Host or Origin headers are rejected with `403`; requests without an Origin header are permitted.
 - Rate-limited peers receive `429`.
 
+## Precision-safe adapter APIs
+
+These TypeScript APIs are exported from the package entrypoint for application and future execution layers. They are not MCP tools.
+
+| Adapter | Public exports | Wire contract |
+|---|---|---|
+| MajikMoney | serializeMajikMoney, deserializeMajikMoney, isMajikMoney | Type marker, integer minor-unit amount string, explicit supported ISO 4217 code. |
+| QuantiFi Decimal | serializeQuantiFiDecimal, deserializeQuantiFiDecimal, isQuantiFiDecimal | Finite decimal string only; uses the public QuantiFi numeric context. |
+| Dates | serializeDateOnly, deserializeDateOnly, serializeIsoDateTime, deserializeIsoDateTime | Validated YYYY-MM-DD or timezone-qualified ISO date-time with at most millisecond precision. |
+| Units and quantities | serializeUnitDefinition, deserializeUnitDefinition, serializeQuantity, deserializeQuantity | Explicit SI dimension exponents and decimal-string scale, offset, and quantity value. |
+| BigInt | serializeBigInt, deserializeBigInt | Canonical signed base-10 string. |
+| Generic results | serializeMcpResult | Bounded recursive JSON conversion for supported primitives, arrays, plain records, and supported runtime values. |
+
+The general serializer enforces maximum depth 32, 10,000 visited nodes, collection length 1,000, and string length 65,536 characters. BigInt, money amount, and Decimal text are limited to 1,024 characters. Unsupported class instances, accessors, cycles, sparse arrays, undefined, symbols, functions, non-finite numbers, and negative zero are rejected.
+
+The explicit registry foundation exports createRegisteredFormulaExecutor() and createFormulaExecutorRegistry(). The registry is empty by default; this phase adds no formula registrations and no calculation tool.
+
 ## Explicitly unavailable
 
-Calculation execution, formula-specific argument validation, Decimal/MajikMoney/BigInt hydration, typed executor dispatch, and calculation parity guarantees are future work. Clients must not infer that a formula is callable from its public API reference or catalogue metadata.
+Calculation execution, production formula registrations, formula-specific argument validation, typed MCP executor dispatch, and direct calculation parity guarantees remain unavailable. The Phase 4 value adapters and empty registry foundation are internal building blocks only. Clients must not infer that a formula is callable from its public API reference or catalogue metadata.
