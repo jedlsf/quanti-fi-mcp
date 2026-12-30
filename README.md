@@ -2,7 +2,6 @@
 
 [![License](https://img.shields.io/github/license/jedlsf/quanti-fi-mcp)](LICENSE)
 ![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-43853D)
-![TypeScript](https://img.shields.io/badge/TypeScript-7-blue)
 ![MCP](https://img.shields.io/badge/Protocol-MCP-6B5CE7)
 
 **Discover financial formulas. Inspect their assumptions. Run a carefully limited set of calculations.**

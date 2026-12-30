@@ -25,7 +25,13 @@ export interface RateLimiter {
 
 /**
  * Creates a bounded in-memory fixed-window rate limiter.
- * New identities are rejected when the map is full and no expired entry can be reclaimed.
+ *
+ * The limiter is local to one Node process. New identities are rejected when
+ * the tracking map is full and no expired entry can be reclaimed.
+ *
+ * @param options Window duration, per-identity request cap, and optional test settings.
+ * @returns Rate limiter with exact identity checks and no queue.
+ * @throws RangeError When a configured window, request, or identity limit is invalid.
  */
 export function createFixedWindowRateLimiter(options: FixedWindowRateLimiterOptions): RateLimiter {
   const { windowMs, maxRequests } = options;

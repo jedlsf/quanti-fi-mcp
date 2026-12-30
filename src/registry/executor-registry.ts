@@ -42,7 +42,7 @@ export interface RegisteredFormulaExecutor {
   readonly formulaId: string;
   /** Public SDK operation identity and import location. */
   readonly publicApi: FormulaExecutorPublicApi;
-  /** Describes the inputParameterNames value used by RegisteredFormulaExecutor. */
+  /** Exact required input parameter names in the order expected by the executor. */
   readonly inputParameterNames: readonly string[];
   /** Policy controlling whether a formula with pending upstream validation may execute. */
   readonly validationPolicy: FormulaValidationPolicy;

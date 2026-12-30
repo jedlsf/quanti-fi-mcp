@@ -50,7 +50,11 @@ const SI_DIMENSIONS: readonly SIBaseDimension[] = [
   "luminousIntensity",
 ];
 
-/** Returns true for a Decimal instance recognized by QuantiFi's public constructor. */
+/**
+ * Checks whether a value is a Decimal instance created by QuantiFi's public numeric API.
+ * @param value Unknown value received from an application or wire boundary.
+ * @returns True only for an instance recognized by the installed QuantiFi Decimal constructor.
+ */
 export function isQuantiFiDecimal(value: unknown): value is QuantiFiDecimalInstance {
   return value instanceof QuantiFiDecimal;
 }
@@ -105,7 +109,12 @@ export function deserializeQuantiFiDecimal(value: unknown): QuantiFiDecimalInsta
   }
 }
 
-/** Validates and returns a QuantiFi DateOnly value in YYYY-MM-DD format. */
+/**
+ * Validates and serializes a QuantiFi DateOnly value without timezone conversion.
+ * @param value Date-only string or branded DateOnly value.
+ * @returns Validated calendar date in YYYY-MM-DD format.
+ * @throws QuantiFiMcpError When the input is not a valid calendar date.
+ */
 export function serializeDateOnly(value: string | DateOnly): string {
   try {
     return parseDateOnly(value);

@@ -61,8 +61,14 @@ function parseSchema<TSchema extends z.ZodType>(schema: TSchema, value: unknown)
 const pendingReviewRationale = "Direct SDK parity and input-contract tests are included in this phase. Upstream validation remains pending and is disclosed in every calculation result.";
 
 /**
- * Creates the curated Phase 5 registry. Only four scalar BasicFinance operations
- * are exposed initially; all other catalogue entries remain discovery-only.
+ * Creates the default curated formula registry.
+ *
+ * Only four scalar BasicFinance operations are exposed. Each has an explicit
+ * pending-validation policy and review rationale; the calculation response
+ * discloses that independent upstream validation remains pending.
+ * All other catalogue entries remain discovery-only.
+ *
+ * @returns Immutable registry containing the four explicitly approved formula handlers.
  */
 export function createDefaultFormulaExecutorRegistry() {
   const executors = [

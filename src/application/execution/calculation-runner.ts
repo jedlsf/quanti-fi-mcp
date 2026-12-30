@@ -9,7 +9,13 @@ import { CALCULATION_LIMITS } from "./execution-limits.js";
 
 /** Port used by the calculation service to invoke a trusted formula handler. */
 export interface CalculationRunner {
-  /** Execute an exact registered formula using normalized JSON input. */
+  /**
+   * Execute an exact registered formula using normalized JSON input.
+   * @param formulaId Exact stable identifier in the trusted executor registry.
+   * @param inputs Bounded JSON object already normalized by the parent calculation service.
+   * @returns The JSON-safe result produced by the isolated worker.
+   * @throws QuantiFiMcpError When execution fails, times out, or exceeds a resource limit.
+   */
   execute(formulaId: string, inputs: JsonObject): Promise<JsonValue>;
 }
 

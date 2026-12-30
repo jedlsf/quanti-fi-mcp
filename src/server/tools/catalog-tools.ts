@@ -23,7 +23,12 @@ function errorResult(error: unknown) {
   };
 }
 
-/** Register the stable, read-only QuantiFi catalogue discovery tools. */
+/**
+ * Register the four stable, read-only QuantiFi catalogue discovery tools.
+ * @param server MCP server that receives the tool registrations.
+ * @param catalog Application service used to answer discovery requests.
+ * @returns Nothing; the supplied server is updated with the tool registrations.
+ */
 export function registerCatalogTools(server: McpServer, catalog: CatalogService): void {
   server.registerTool(
     "quanti_fi_get_info",

@@ -46,9 +46,9 @@ export interface CatalogTypeDescriptor {
 
 /** One named field in a structured wire type. */
 export interface CatalogPropertyDescriptor {
-  /** MCP server name reported in server information. */
+  /** Name of the property in the structured SDK value. */
   readonly name: string;
-  /** Whether the field or parameter may be omitted. */
+  /** Whether the property may be omitted from the structured value. */
   readonly optional: boolean;
   /** Wire type descriptor for this field or parameter. */
   readonly type: CatalogTypeDescriptor;
@@ -56,9 +56,9 @@ export interface CatalogPropertyDescriptor {
 
 /** One public function or method parameter. */
 export interface CatalogParameterDescriptor {
-  /** MCP server name reported in server information. */
+  /** Parameter name in the upstream public SDK operation signature. */
   readonly name: string;
-  /** Whether the field or parameter may be omitted. */
+  /** Whether the parameter may be omitted when calling the operation. */
   readonly optional: boolean;
   /** Whether the parameter accepts the remaining arguments. */
   readonly rest: boolean;
@@ -84,11 +84,11 @@ export interface CatalogPublicApiReference {
 
 /** Metadata for one public SDK operation associated with a formula. */
 export interface CatalogOperationDescriptor {
-  /** Exact stable formula ID to execute. */
+  /** Stable formula identifier associated with this SDK operation. */
   readonly formulaId: string;
   /** Stable identifier for the SDK operation associated with this formula. */
   readonly operationId: string;
-  /** MCP server name reported in server information. */
+  /** Display name of the SDK operation associated with the formula. */
   readonly name: string;
   /** Public SDK operation identity and import location. */
   readonly publicApi: CatalogPublicApiReference;
@@ -96,7 +96,7 @@ export interface CatalogOperationDescriptor {
   readonly parameters: readonly CatalogParameterDescriptor[];
   /** Wire type description for the operation result. */
   readonly returns: CatalogTypeDescriptor;
-  /** Optional MCP compatibility filter. */
+  /** Upstream compatibility assessment for this specific operation. */
   readonly mcpCompatibility: "direct" | "adapter-required" | "metadata-only" | "unsupported";
   /** How closely the operation maps to the formula descriptor. */
   readonly mapping: "exact" | "family" | "unresolved";
@@ -106,25 +106,25 @@ export interface CatalogOperationDescriptor {
 
 /** Canonical upstream metadata for one stable formula ID. */
 export interface CatalogFormulaDescriptor {
-  /** Stable identifier assigned by the upstream catalogue. */
+  /** Stable formula identifier assigned by the upstream catalogue. */
   readonly id: string;
-  /** Optional exact domain identifier used to narrow catalogue discovery. */
+  /** Identifier of the domain that contains this formula. */
   readonly domainId: string;
   /** Display name of the formula's upstream domain. */
   readonly domainName: string;
   /** Category assigned by the upstream domain taxonomy. */
   readonly domainCategory: CatalogDomainCategory;
-  /** MCP server name reported in server information. */
+  /** Display name of the formula. */
   readonly name: string;
   /** Explanation copied from the upstream catalogue when available. */
   readonly description: string;
   /** Upstream source identifiers associated with the formula. */
   readonly sourceIds: readonly string[];
-  /** Optional upstream implementation state filter. */
+  /** Implementation state reported by the upstream catalogue. */
   readonly implementationStatus: CatalogImplementationStatus;
-  /** Optional upstream validation state filter. */
+  /** Independent validation state reported by the upstream catalogue. */
   readonly validationStatus: CatalogValidationStatus;
-  /** Optional MCP compatibility filter. */
+  /** Overall MCP compatibility assessment for the formula. */
   readonly mcpCompatibility: "direct" | "partial" | "adapter-required" | "unsupported";
   /** Public SDK operations associated with the formula descriptor. */
   readonly operations: readonly CatalogOperationDescriptor[];
@@ -141,15 +141,15 @@ export interface CatalogFormulaDescriptor {
 export interface CatalogDomainSummary {
   /** Stable identifier assigned by the upstream catalogue. */
   readonly id: string;
-  /** MCP server name reported in server information. */
+  /** Display name of the domain. */
   readonly name: string;
-  /** Describes the category value used by CatalogDomainSummary. */
+  /** Taxonomy category assigned to the domain. */
   readonly category: CatalogDomainCategory;
   /** Short upstream explanation of the domain. */
   readonly summary: string;
-  /** Exact public package import path for the trusted SDK operation. */
+  /** Optional documented package import path associated with the domain. */
   readonly importPath?: string;
-  /** Total number of descriptors in the catalogue. */
+  /** Total number of formula descriptors in this domain. */
   readonly formulaCount: number;
   /** Number of formulas marked implemented by the upstream catalogue. */
   readonly implementedFormulaCount: number;
@@ -161,7 +161,7 @@ export interface CatalogDomainSummary {
 export interface CatalogStats {
   /** Version of the upstream catalogue contract supplied by QuantiFi. */
   readonly schemaVersion: string;
-  /** Total number of descriptors in the catalogue. */
+  /** Total number of formula descriptors in the catalogue. */
   readonly formulaCount: number;
   /** Number of formulas marked implemented by the upstream catalogue. */
   readonly implementedFormulaCount: number;

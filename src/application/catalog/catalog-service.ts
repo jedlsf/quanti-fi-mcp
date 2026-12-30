@@ -30,13 +30,13 @@ export interface SearchFormulasInput {
 export interface QuantiFiMcpDomainSummary {
   /** Stable identifier assigned by the upstream catalogue. */
   readonly id: string;
-  /** MCP server name reported in server information. */
+  /** Display name of the domain. */
   readonly name: string;
-  /** Describes the category value used by QuantiFiMcpDomainSummary. */
+  /** Taxonomy category assigned to the domain. */
   readonly category: CatalogDomainCategory;
   /** Short upstream explanation of the domain. */
   readonly summary: string;
-  /** Exact public package import path for the trusted SDK operation. */
+  /** Optional documented package import path associated with the domain. */
   readonly importPath?: string;
   /** Number of implemented formulas exposed for discovery in this domain. */
   readonly discoverableFormulaCount: number;
@@ -52,7 +52,7 @@ export type QuantiFiMcpCapability =
 
 /** Describes the runtime and the upstream catalogue contract. */
 export interface QuantiFiMcpInfo {
-  /** MCP server name reported in server information. */
+  /** Stable MCP server identifier returned in server information. */
   readonly name: "quanti-fi";
   /** Human-readable server name. */
   readonly displayName: "QuantiFi";
@@ -64,7 +64,7 @@ export interface QuantiFiMcpInfo {
   readonly sdkVersion: string;
   /** Version of the upstream catalogue schema. */
   readonly catalogueSchemaVersion: string;
-  /** Number of implemented formulas exposed for discovery in this domain. */
+  /** Total number of implemented formula descriptors available for discovery. */
   readonly discoverableFormulaCount: number;
   /** Number of operations associated with discoverable formula descriptors. */
   readonly discoverableOperationCount: number;

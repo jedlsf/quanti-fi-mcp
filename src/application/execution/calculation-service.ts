@@ -30,7 +30,7 @@ export interface CalculationResult {
   readonly formulaId: string;
   /** Canonical formula name copied from the upstream catalogue. */
   readonly formulaName: string;
-  /** Optional upstream validation state filter. */
+  /** Independent validation state reported by the upstream catalogue. */
   readonly validationStatus: CatalogFormulaDescriptor["validationStatus"];
   /** Disclosure returned when upstream validation is pending. */
   readonly validationNotice?: string;
