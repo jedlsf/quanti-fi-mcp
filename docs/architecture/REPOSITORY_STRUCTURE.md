@@ -61,12 +61,12 @@ quanti-fi-mcp/
 | core/types | Transport-neutral JSON and shared primitive types. |
 | core/errors | Stable integration errors. |
 | config | Runtime configuration and package/catalogue contract versions. |
-| adapters/quanti-fi | The only layer that imports public QuantiFi package exports. |
-| adapters/money | Future MajikMoney construction and serialization. |
-| adapters/serialization | Future JSON-safe financial and numeric result conversion. |
+| adapters/quanti-fi | The only layer that imports public QuantiFi package exports; owns catalogue and Decimal/date/unit/quantity adapters. |
+| adapters/money | The only layer that imports MajikMoney and owns exact minor-unit conversion. |
+| adapters/serialization | Bounded recursive JSON-safe result conversion and BigInt wire handling. |
 | application/catalog | Application-owned catalogue port, compatibility checks and read-only discovery use cases. |
 | application/services | Future calculation workflows. |
-| registry | Future explicit typed formula-ID-to-executor registry; never a second catalogue. |
+| registry | Explicit typed formula-ID-to-executor registry; empty by default and never a second catalogue. |
 | server/tools | MCP schemas and thin tool handlers. |
 | server/transport | Stateless Streamable HTTP and local stdio lifecycle. |
 | security | Request-body limits, Host/Origin guards, rate controls and future execution limits. |
