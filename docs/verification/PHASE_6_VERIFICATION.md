@@ -1,6 +1,6 @@
 # Phase 6 Verification Checklist
 
-Phase 6 implementation is prepared on feat/phase-6-security-hardening. This checklist remains open until the commands below are run in a local checkout with dependencies installed.
+Phase 6 was merged in PR #5. The implementation is present on main; verification remains open until fresh command output is recorded in a local checkout with dependencies installed.
 
 ## Environment
 
@@ -29,6 +29,7 @@ Run from the repository root:
 
 ## Phase 6 implementation checklist
 
+- [x] Merged implementation in PR #5.
 - [x] Fixed input, concurrency, deadline, output, and V8 old-space limits.
 - [x] Child-process worker with strict JSON IPC.
 - [x] Static formula-ID lookup in the worker.
@@ -42,6 +43,6 @@ Run from the repository root:
 
 ## Resource-limit interpretation
 
-The worker is started with a 64 MiB V8 old-space setting. This is not a total RSS or native-memory limit. Cloud Run/container memory and CPU quotas remain deployment-level controls and must be documented and verified in the deployment phase.
+The worker is started with a 64 MiB V8 old-space setting. This is not a total RSS or native-memory limit. Cloud Run/container memory and CPU quotas are implemented in Phase 8 and still require real deployment verification.
 
-Do not mark Phase 6 verified based on branch creation or PR creation alone.
+Do not mark Phase 6 verified based on a merged PR alone. Record actual command output and investigate all failures before closing this verification gate.

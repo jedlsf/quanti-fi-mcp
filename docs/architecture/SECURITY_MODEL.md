@@ -2,7 +2,7 @@
 
 ## Threats
 
-Every HTTP request and calculation input is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, internal error leakage, hostile structured values, descriptor drift, accidental dynamic dispatch, formula-level input abuse, CPU-bound synchronous computation, malformed worker IPC, process exhaustion, and oversized worker results.
+Every HTTP request and calculation input is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, internal error leakage, hostile structured values, descriptor drift, accidental dynamic dispatch, formula-level input abuse, CPU-bound synchronous computation, malformed worker IPC, process exhaustion, oversized worker results, untrusted container inputs, unauthorized hosted access, and unsafe operational telemetry.
 
 ## Invariants
 
@@ -18,19 +18,23 @@ Every HTTP request and calculation input is untrusted. Threats include oversized
 10. Only explicitly registered direct public SDK operations can execute.
 11. Every calculation uses a fresh, parent-supervised child process.
 12. Worker IPC contains only an exact formula ID, normalized JSON inputs, and a result or stable error code.
+13. Hosted staging remains IAM-authenticated; no public invoker binding is created by the deployment script.
+14. Container and Cloud Run resource quotas complement, and do not derive from, the worker V8 heap setting.
 
 ## Transport controls
 
-- HTTPS is expected in production; TLS may terminate at the hosting platform.
+- HTTPS is expected in production; TLS terminates at the hosting platform.
 - The Node middleware guards validate Host and Origin hostnames without considering ports.
 - The Streamable HTTP transport applies a second, exact check on the MCP endpoint: Host values include the port when present, and Origin values include scheme, hostname and port.
-- Configure allowed Host and Origin values explicitly for a public deployment.
+- Configure allowed Host and Origin values explicitly for a hosted deployment.
 - Requests without Origin are allowed for non-browser MCP clients.
 - Stateless Streamable HTTP uses a fresh MCP server/transport pair per request.
 - Request body size is capped before JSON parsing, including chunked bodies.
 - Node HTTP request/header timeouts and conservative header limits are configured.
 - Rate limiting is keyed by direct socket peer address; forwarded IP headers are not trusted.
-- The in-memory rate limiter has a hard cap on tracked peer identities and fails closed when full.
+- The in-memory rate limiter is per Node process, has a hard cap on tracked peer identities, and fails closed when full. It is not a global Cloud Run rate limit.
+- /healthz and /readyz bypass Host/Origin checks so platform probes can reach them. They return only a fixed status and service identifier; they do not reveal environment, dependency, revision, or process details. All MCP and ordinary application paths remain guarded.
+- Readiness becomes false during shutdown before the HTTP server stops accepting new connections.
 
 ## Application controls
 
@@ -69,9 +73,13 @@ Every HTTP request and calculation input is untrusted. Threats include oversized
 
 Cloud hosting must still configure operating-system/container CPU and memory quotas. The V8 old-space value is only one layer of resource control and must not be presented as a total process-memory guarantee.
 
-## Operations
+## Operational logging
 
-Structured operational logs may contain request IDs, tool names, duration, outcome, and stable error code only. Do not log request bodies, formula input values, calculation outputs, authorization headers, cookies, secrets, or exception stack traces.
+The HTTP transport emits structured JSON completion logs with severity, a generated request ID, method, route class, status code, and duration only. Health/readiness probes are excluded. The logs deliberately omit remote IP addresses, URL query strings, Host/Origin values, Authorization headers, cookies, request bodies, formula IDs/inputs/results, exception messages, causes, and stack traces. Never add raw financial values to logs or request IDs supplied by a caller.
+
+## Hosted access
+
+Cloud Run staging is deployed with unauthenticated access disabled. The smoke-test script uses an identity token for the service audience. Do not add allUsers as a Cloud Run invoker or switch staging to public access as part of routine deployment. Phase 9 must separately review public authentication, rate limiting, abuse monitoring, data disclosures, and privacy terms.
 
 ## Privacy
 
@@ -79,4 +87,4 @@ The service is stateless and does not require account identity. It does not reta
 
 ## Public release gates
 
-Host/Origin behavior, body limits, rate controls, error redaction, schema compatibility tests, calculation parity tests, input/output budgets, isolated-worker timeout tests, shared concurrency tests, and adversarial checks must pass. Hosted release additionally requires deployment-level CPU/memory quotas and verified deployment configuration.
+Host/Origin behavior, body limits, rate controls, error redaction, schema compatibility tests, calculation parity tests, input/output budgets, isolated-worker timeout tests, shared concurrency tests, and adversarial checks must pass. Hosted release additionally requires deployment-level CPU/memory quotas, verified deployment configuration, authenticated protocol smoke tests, telemetry review, and rollback readiness.

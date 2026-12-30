@@ -2,7 +2,7 @@
 
 ## Status
 
-This reference describes four discovery tools, one curated calculation tool, and the Phase 4 internal adapter APIs. QuantiFi remains the formula source of truth. The current calculation registry contains four scalar BasicFinance operations only.
+This reference describes four discovery tools, one curated calculation tool, the Phase 4 internal adapter APIs, the sessionless HTTP protocol, and the operational endpoints. QuantiFi remains the formula source of truth. The current calculation registry contains four scalar BasicFinance operations only.
 
 ## Server identity
 
@@ -12,7 +12,8 @@ This reference describes four discovery tools, one curated calculation tool, and
 - Required catalogue schema: 1.0.0
 - Remote transport: MCP Streamable HTTP.
 - Default MCP endpoint: /mcp
-- Health endpoint: GET /healthz
+- Liveness endpoint: GET /healthz
+- Readiness endpoint: GET /readyz
 - Local transport: stdio.
 
 ## Supported tools
@@ -34,7 +35,6 @@ Output includes server identity/version, exact SDK and catalogue versions, disco
 ## quanti_fi_list_domains
 
 Optional inputs:
-
 - includeFoundations: boolean, default true.
 - includeTaxCapability: boolean, default true.
 
@@ -43,7 +43,6 @@ Each returned domain contains its upstream ID, name, category, summary, optional
 ## quanti_fi_search_formulas
 
 Inputs:
-
 - query: required, trimmed, non-empty string, maximum 200 characters.
 - domainId: optional exact domain identifier, maximum 64 characters.
 
@@ -52,7 +51,6 @@ Only descriptors with upstream implementationStatus implemented are returned. Th
 ## quanti_fi_describe_formula
 
 Input:
-
 - formulaId: exact stable formula ID, trimmed, maximum 128 characters.
 
 Returns the canonical descriptor only when the formula exists and its implementation status is implemented. Unvalidated formulas remain discoverable with their original validation status.
@@ -61,14 +59,16 @@ Returns the canonical descriptor only when the formula exists and its implementa
 
 Input schema:
 
-    {
-      "formulaId": "BF.CAGR",
-      "inputs": {
-        "beginningValue": "100",
-        "endingValue": "150",
-        "periods": "3"
-      }
-    }
+~~~json
+{
+  "formulaId": "BF.CAGR",
+  "inputs": {
+    "beginningValue": "100",
+    "endingValue": "150",
+    "periods": "3"
+  }
+}
+~~~
 
 The top-level object is strict. Inputs must be an object, not an array or scalar. Every formula has a separate strict parser, rejects unknown fields, and accepts decimal strings only for scalar numeric parameters. JSON number inputs are rejected.
 
@@ -86,7 +86,6 @@ All handlers call statically imported QuantiFi methods through the QuantiFi adap
 ### Response
 
 Successful responses contain:
-
 - formulaId: canonical formula ID.
 - formulaName: upstream formula name.
 - validationStatus: exact upstream validation state.
@@ -142,11 +141,20 @@ Public errors never include stack traces, environment values, secrets, headers, 
 - POST /mcp: Streamable HTTP request handling.
 - GET /mcp: Streamable HTTP GET handling where supported by MCP.
 - DELETE /mcp: Streamable HTTP session handling; the server uses sessionless transports.
-- GET /healthz: JSON liveness response.
+- GET /healthz: minimal liveness response. Returns HTTP 200 and { status: "ok", service: "quanti-fi" } while the process can respond.
+- GET /readyz: readiness response. Returns HTTP 200 and { status: "ready", service: "quanti-fi" } after the listener starts; returns HTTP 503 and status "not_ready" after shutdown begins.
+- /healthz and /readyz intentionally bypass Host/Origin validation for platform probes. They disclose no environment, dependency, or calculation data. All MCP and other routes remain protected by the configured Host/Origin checks.
 - Unknown routes return 404.
 - Oversized HTTP request bodies return 413.
 - Invalid Host or Origin headers return 403; requests without Origin are permitted.
 - Rate-limited peers receive 429.
+- Successful ordinary HTTP responses include an opaque x-request-id header. Platform probe requests are not request-logged.
+
+The HTTP service remains sessionless: each MCP request creates a new MCP server/transport pair while application services and the process-wide execution gate are shared for the lifetime of the HTTP server.
+
+## Structured request logs
+
+The HTTP transport emits one JSON log record when an ordinary request completes. The record contains only severity, message, service name, opaque request ID, method, route class (mcp or other), status code, and duration in milliseconds. Health/readiness probes are excluded. Request and calculation bodies, formula IDs/inputs/results, remote IP addresses, headers, cookies, authorization values, exception text, and stack traces are not logged.
 
 ## Precision-safe adapter APIs
 
