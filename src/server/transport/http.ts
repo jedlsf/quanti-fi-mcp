@@ -281,12 +281,6 @@ export function createHttpServer(
 }
 
 /**
- * Create and listen on the configured HTTP host and port.
- * @param config Validated immutable runtime configuration.
- * @param dependencies Optional catalogue or application service overrides.
- * @returns The listening Node HTTP server.
- */
-/**
  * Starts the HTTP listener and marks it ready once Node confirms it is listening.
  * @param config Validated runtime settings for the listener.
  * @param dependencies Optional application-service overrides.

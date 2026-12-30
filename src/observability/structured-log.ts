@@ -1,5 +1,4 @@
-/** Safe, structured HTTP request telemetry for the remote MCP transport. */
-
+/** Minimum severity accepted by the structured HTTP request logger. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 /** Minimal HTTP request data suitable for operational logs. */
