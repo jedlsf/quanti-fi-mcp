@@ -219,7 +219,7 @@ describe("stateless HTTP transport", () => {
       method: "tools/list",
       params: {},
     }, protocolVersion);
-    const listResult = listed.result as { tools?: Array<{ name: string }> };
+    const listResult = listed.result as { tools?: Array<{ name: string; annotations?: { readOnlyHint?: unknown; destructiveHint?: unknown; openWorldHint?: unknown } }> };
     expect(listResult.tools?.map((tool) => tool.name).sort()).toEqual([
       "quanti_fi_calculate",
       "quanti_fi_describe_formula",
@@ -227,6 +227,14 @@ describe("stateless HTTP transport", () => {
       "quanti_fi_list_domains",
       "quanti_fi_search_formulas",
     ]);
+    expect(listResult.tools).toHaveLength(5);
+    for (const tool of listResult.tools ?? []) {
+      expect(tool.annotations).toEqual({
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      });
+    }
 
     const called = await sendMcpMessage(url, {
       jsonrpc: "2.0",

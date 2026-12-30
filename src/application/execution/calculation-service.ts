@@ -18,21 +18,29 @@ export { CALCULATION_LIMITS } from "./execution-limits.js";
 
 /** Untrusted formula invocation accepted from the MCP boundary. */
 export interface CalculateFormulaInput {
+  /** Exact stable formula ID to execute. */
   readonly formulaId: string;
+  /** Untrusted formula-specific values; each registered formula validates its own input shape. */
   readonly inputs: unknown;
 }
 
 /** Normalized calculation response returned to MCP clients. */
 export interface CalculationResult {
+  /** Exact stable formula ID to execute. */
   readonly formulaId: string;
+  /** Canonical formula name copied from the upstream catalogue. */
   readonly formulaName: string;
+  /** Optional upstream validation state filter. */
   readonly validationStatus: CatalogFormulaDescriptor["validationStatus"];
+  /** Disclosure returned when upstream validation is pending. */
   readonly validationNotice?: string;
+  /** JSON-safe result returned by the upstream QuantiFi operation. */
   readonly result: JsonValue;
 }
 
 /** Application use case for explicitly registered QuantiFi calculations. */
 export interface CalculationService {
+  /** Validates and executes one formula from the explicit static executor registry. */
   calculate(input: CalculateFormulaInput): Promise<CalculationResult>;
 }
 

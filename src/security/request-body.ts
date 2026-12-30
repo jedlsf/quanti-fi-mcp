@@ -1,5 +1,7 @@
 /** Raised when a request exceeds the configured byte budget. */
 export class RequestBodyTooLargeError extends Error {
+  /** Creates the fixed, non-sensitive error used for oversized request bodies. */
+  /** Creates the fixed, non-sensitive error used for malformed JSON request bodies. */
   public constructor() {
     super("The request body exceeds the configured size limit.");
     this.name = "RequestBodyTooLargeError";

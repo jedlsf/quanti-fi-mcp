@@ -12,7 +12,9 @@ export {
   type QuantiFiMcpErrorCode,
   type QuantiFiMcpErrorInput,
 } from "./core/errors/index.js";
+/** JSON-compatible public wire types. */
 export type { JsonObject, JsonPrimitive, JsonValue } from "./core/types/index.js";
+/** QuantiFi catalogue adapter and catalogue application contracts. */
 export { createQuantiFiCatalogAdapter } from "./adapters/quanti-fi/catalog.js";
 export {
   createCatalogService,
@@ -30,6 +32,7 @@ export type {
   CatalogStats,
   FormulaCatalogPort,
 } from "./application/catalog/catalog-port.js";
+/** Formula calculation use cases and fixed resource budgets. */
 export {
   createCalculationService,
   CALCULATION_LIMITS,
@@ -50,6 +53,7 @@ export {
 export { main } from "./main.js";
 
 /** Precision-safe value adapters and bounded MCP serialization. */
+
 export {
   MAX_MONEY_AMOUNT_LENGTH,
   deserializeMajikMoney,
@@ -79,6 +83,7 @@ export {
   SERIALIZATION_LIMITS,
   MAX_BIGINT_STRING_LENGTH,
 } from "./adapters/serialization/index.js";
+/** Explicit formula executor registry contracts. */
 export {
   createFormulaExecutorRegistry,
   createRegisteredFormulaExecutor,

@@ -18,17 +18,25 @@ import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 
 /** Wire-safe unit definition; all coefficients remain decimal strings. */
 export interface UnitDefinitionWireValue {
+  /** Stable unit identifier used by the upstream unit system. */
   readonly id: string;
+  /** Human-readable unit symbol. */
   readonly symbol: string;
+  /** SI base-dimension exponents that define the unit's physical dimension. */
   readonly dimension: UnitDimension;
+  /** Decimal-string multiplier that converts the unit into its base unit. */
   readonly scaleToBase: string;
+  /** Decimal-string offset used for affine unit conversion. */
   readonly offsetToBase: string;
+  /** Whether the unit includes a non-zero offset. */
   readonly isAffine: boolean;
 }
 
 /** Wire-safe quantity with an explicit unit definition. */
 export interface QuantityWireValue {
+  /** Decimal-string quantity value in the supplied unit. */
   readonly value: string;
+  /** Complete unit definition associated with the quantity. */
   readonly unit: UnitDefinitionWireValue;
 }
 
@@ -319,7 +327,12 @@ export function deserializeUnitDefinition(value: unknown): UnitDefinition {
   }
 }
 
-/** Serializes a QuantiFi quantity, including its explicit unit definition. */
+/**
+ * Serializes a QuantiFi quantity, including its explicit unit definition.
+ * @param value Quantity whose numeric value and unit should be preserved.
+ * @returns Immutable wire representation with decimal-string value and unit metadata.
+ * @throws QuantiFiMcpError When the quantity or one of its unit values is invalid.
+ */
 export function serializeQuantity(value: Quantity): QuantityWireValue {
   if (typeof value !== "object" || value === null) {
     throw invalidArgument("Quantity must be an object.");

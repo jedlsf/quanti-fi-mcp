@@ -134,9 +134,13 @@ function getAllowedOriginHostnames(originValues: readonly string[]): string[] {
 
 /** Optional dependencies for transport tests and server composition. */
 export interface HttpServerDependencies {
+  /** Application-owned adapter for the published QuantiFi catalogue. */
   readonly catalog?: FormulaCatalogPort;
+  /** Precomposed catalogue service; when supplied it replaces the default service. */
   readonly catalogService?: CatalogService;
+  /** Trusted static formula registry shared by each per-request MCP server. */
   readonly executorRegistry?: FormulaExecutorRegistry;
+  /** Precomposed calculation service; when supplied it replaces the default service. */
   readonly calculationService?: CalculationService;
 }
 
@@ -281,6 +285,13 @@ export function createHttpServer(
  * @param config Validated immutable runtime configuration.
  * @param dependencies Optional catalogue or application service overrides.
  * @returns The listening Node HTTP server.
+ */
+/**
+ * Starts the HTTP listener and marks it ready once Node confirms it is listening.
+ * @param config Validated runtime settings for the listener.
+ * @param dependencies Optional application-service overrides.
+ * @returns The listening HTTP server.
+ * @throws Error When the server cannot bind to the configured host or port.
  */
 export async function listenHttpServer(
   config: AppConfig,

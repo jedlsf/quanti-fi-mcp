@@ -12,6 +12,7 @@ export function registerCalculationTools(
     "quanti_fi_calculate",
     {
       description: "Execute one explicitly registered QuantiFi formula by its exact stable ID. Only curated operations are callable; implemented but unregistered formulas remain discovery-only.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         formulaId: z.string().trim().min(1).max(128),
         inputs: z.record(z.string(), z.unknown()),

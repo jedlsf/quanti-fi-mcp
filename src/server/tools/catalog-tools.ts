@@ -29,6 +29,7 @@ export function registerCatalogTools(server: McpServer, catalog: CatalogService)
     "quanti_fi_get_info",
     {
       description: "Return QuantiFi MCP server, SDK, catalogue compatibility, and discovery capability information.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({}).strict(),
     },
     async () => {
@@ -44,6 +45,7 @@ export function registerCatalogTools(server: McpServer, catalog: CatalogService)
     "quanti_fi_list_domains",
     {
       description: "List QuantiFi financial domains, mathematical foundations, and cross-cutting capabilities with implemented formula counts.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         includeFoundations: z.boolean().default(true),
         includeTaxCapability: z.boolean().default(true),
@@ -63,6 +65,7 @@ export function registerCatalogTools(server: McpServer, catalog: CatalogService)
     "quanti_fi_search_formulas",
     {
       description: "Search implemented QuantiFi formula metadata. This discovers formula contracts; it does not execute them.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         query: z.string().trim().min(1).max(200),
         domainId: z.string().trim().min(1).max(64).optional(),
@@ -85,6 +88,7 @@ export function registerCatalogTools(server: McpServer, catalog: CatalogService)
     "quanti_fi_describe_formula",
     {
       description: "Return the exact upstream descriptor for one implemented QuantiFi formula ID.",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         formulaId: z.string().trim().min(1).max(128),
       }).strict(),

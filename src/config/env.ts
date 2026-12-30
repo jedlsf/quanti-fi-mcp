@@ -40,19 +40,29 @@ const environmentSchema = z.object({
 
 /** Validated immutable application configuration. */
 export interface AppConfig {
+  /** Validated application runtime mode. */
   readonly nodeEnv: "development" | "test" | "production";
+  /** TCP port used by the HTTP listener. */
   readonly port: number;
+  /** Network interface address used for the HTTP listener. */
   readonly host: string;
+  /** Server transport selected at startup. */
   readonly transport: "http" | "stdio";
+  /** HTTP path that accepts MCP Streamable HTTP requests. */
   readonly endpointPath: string;
   /** Exact Host header values, including a port when the request Host header has one. */
   readonly allowedHosts: readonly string[];
   /** Exact Origin header values, including scheme and optional port. */
   readonly allowedOrigins: readonly string[];
+  /** Maximum HTTP request body size in bytes. */
   readonly maxRequestBytes: number;
+  /** Node HTTP request timeout in milliseconds. */
   readonly requestTimeoutMs: number;
+  /** Duration of the in-memory fixed rate-limit window in milliseconds. */
   readonly rateLimitWindowMs: number;
+  /** Maximum requests accepted per identity during one rate-limit window. */
   readonly rateLimitMaxRequests: number;
+  /** Minimum severity emitted by structured HTTP request logging. */
   readonly logLevel: "debug" | "info" | "warn" | "error";
 }
 
