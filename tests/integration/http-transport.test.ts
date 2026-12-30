@@ -61,12 +61,22 @@ describe("stateless HTTP transport", () => {
       server.once("error", reject);
       server.listen(port, "127.0.0.1", resolve);
     });
-    return { server, url: `http://127.0.0.1:${port}` };
+    return { server, url: `http://127.0.0.1:${port}`, port };
   }
 
   it("serves a health response without exposing internal runtime details", async () => {
     const { url } = await startServer();
     const response = await sendRequest(`${url}/healthz`);
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body) as unknown).toEqual({ status: "ok", service: "quanti-fi" });
+  });
+
+  it("accepts a configured Origin using hostname-based Node middleware validation", async () => {
+    const { url, port } = await startServer();
+    const response = await sendRequest(`${url}/healthz`, {
+      headers: { origin: `http://127.0.0.1:${port}` },
+    });
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body) as unknown).toEqual({ status: "ok", service: "quanti-fi" });
