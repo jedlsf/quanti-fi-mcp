@@ -15,6 +15,11 @@ import {
   createCatalogService,
   type CatalogService,
 } from "../../application/catalog/catalog-service.js";
+import {
+  createCalculationService,
+  type CalculationService,
+} from "../../application/execution/calculation-service.js";
+import { createDefaultFormulaExecutorRegistry } from "../../application/execution/default-executors.js";
 import type { AppConfig } from "../../config/env.js";
 import { createMcpServer } from "../create-server.js";
 import {
@@ -72,7 +77,7 @@ function sendRequestError(response: ServerResponse, error: unknown): void {
  * separately enforces the exact Host header values, including ports.
  */
 function getAllowedHostnames(hostValues: readonly string[]): string[] {
-  return [...new Set(hostValues.map((hostValue) => new URL(`http://${hostValue}`).hostname.toLowerCase()))];
+  return [...new Set(hostValues.map((hostValue) => new URL("http://" + hostValue).hostname.toLowerCase()))];
 }
 
 /**
@@ -87,11 +92,13 @@ function getAllowedOriginHostnames(originValues: readonly string[]): string[] {
 export interface HttpServerDependencies {
   readonly catalog?: FormulaCatalogPort;
   readonly catalogService?: CatalogService;
+  readonly calculationService?: CalculationService;
 }
 
 /**
  * Creates the Node HTTP server. Streamable HTTP is stateless and creates a fresh
- * MCP server/transport pair for each request; no MCP session state is retained.
+ * MCP server/transport pair for each request; shared application services keep
+ * calculation admission limits consistent across those per-request server instances.
  * @param config Validated immutable runtime configuration.
  * @param dependencies Optional catalogue or application service overrides.
  * @returns An unstarted Node HTTP server.
@@ -100,8 +107,10 @@ export function createHttpServer(
   config: AppConfig,
   dependencies: HttpServerDependencies = {},
 ): Server {
-  const catalogService = dependencies.catalogService
-    ?? createCatalogService(dependencies.catalog ?? createQuantiFiCatalogAdapter());
+  const catalog = dependencies.catalog ?? createQuantiFiCatalogAdapter();
+  const catalogService = dependencies.catalogService ?? createCatalogService(catalog);
+  const calculationService = dependencies.calculationService
+    ?? createCalculationService(catalog, createDefaultFormulaExecutorRegistry());
   const limiter = createFixedWindowRateLimiter({
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMaxRequests,
@@ -147,7 +156,7 @@ export function createHttpServer(
         );
       }
 
-      const mcpServer = createMcpServer({ catalogService });
+      const mcpServer = createMcpServer({ catalogService, calculationService });
       const transport = new NodeStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableDnsRebindingProtection: true,

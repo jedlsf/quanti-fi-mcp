@@ -23,7 +23,7 @@ This reference describes four discovery tools, one curated calculation tool, and
 | quanti_fi_list_domains | Implemented | List domain taxonomy and counts for implemented formulas. |
 | quanti_fi_search_formulas | Implemented | Search implemented formula metadata. |
 | quanti_fi_describe_formula | Implemented | Retrieve one implemented formula descriptor by exact ID. |
-| quanti_fi_calculate | Implemented in this phase | Execute one explicitly registered formula by exact stable ID. |
+| quanti_fi_calculate | Implemented | Execute one explicitly registered formula by exact stable ID. |
 
 ## quanti_fi_get_info
 
@@ -101,13 +101,21 @@ A formula may be discoverable but not executable. Any implemented formula absent
 
 ### Resource budgets
 
-- Normalized calculation input: maximum 16,384 bytes.
-- Concurrent calculations: maximum 4.
-- Elapsed execution budget: 2,500 ms.
-- Output: Phase 4 recursive serialization limits (depth 32, 10,000 nodes, collection length 1,000, general string length 65,536).
+- Normalized calculation input: maximum 16,384 UTF-8 JSON bytes.
+- Concurrent calculations: maximum 4 across the entire Node process, including separate stateless HTTP request handlers.
+- Execution deadline: maximum 2,500 ms, measured by the parent and including worker startup and IPC. A synchronous runaway worker is terminated by the parent.
+- Aggregate serialized output: maximum 131,072 UTF-8 JSON bytes.
+- Worker V8 old-space: 64 MiB per calculation process.
+- Existing recursive serialization limits remain in force: depth 32, 10,000 nodes, collection length 1,000, and general string length 65,536.
 - Decimal and BigInt adapter text: maximum 1,024 characters.
 
-The elapsed-time budget is measured after synchronous QuantiFi code returns; it does not preempt or interrupt a synchronous calculation. Computationally intensive operations are not registered. Worker/process isolation is required before adding operations that need hard CPU timeouts.
+Each call runs in a fresh child process. The child receives only a JSON envelope containing formulaId and normalized inputs. It resolves the formula ID through the statically imported default registry; it does not accept a caller-selected module, export, member name, expression, or command. Worker stdout/stderr are suppressed and the environment is allowlisted.
+
+The 64 MiB setting applies only to the V8 old-generation heap. It is not a total resident-set-size, native-memory, external-buffer, or operating-system limit. Deployment-level CPU and memory quotas remain required for hosted execution.
+
+### Error handling and redaction
+
+Worker failures return only an allowlisted stable error code. The parent maps those codes to fixed public messages. Worker exception messages, causes, details, diagnostics, stack traces, stdout, and stderr are not forwarded. Malformed, duplicate, or unexpected IPC responses fail closed as DEPENDENCY_ERROR.
 
 ## Catalogue compatibility
 
@@ -124,7 +132,7 @@ The installed package must expose FORMULA_CATALOG_SCHEMA_VERSION = 1.0.0. A diff
 | FORMULA_NOT_EXECUTABLE | Formula is implemented but has no matching approved static executor. |
 | FORMULA_NOT_VALIDATED | Formula validation is pending and that registration has not opted in. |
 | RESOURCE_LIMIT_EXCEEDED | A configured request or execution budget was exceeded. |
-| DEPENDENCY_ERROR | An upstream SDK or adapter operation failed. |
+| DEPENDENCY_ERROR | An upstream SDK or isolated worker operation failed. |
 | INTERNAL_ERROR | Unexpected service error; internal details are withheld. |
 
 Public errors never include stack traces, environment values, secrets, headers, or raw financial payloads.

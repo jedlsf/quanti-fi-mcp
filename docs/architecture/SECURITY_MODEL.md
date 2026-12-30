@@ -2,7 +2,7 @@
 
 ## Threats
 
-Every HTTP request and calculation input is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, internal error leakage, hostile structured values, descriptor drift, accidental dynamic dispatch, formula-level input abuse, and expensive synchronous computation.
+Every HTTP request and calculation input is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, internal error leakage, hostile structured values, descriptor drift, accidental dynamic dispatch, formula-level input abuse, CPU-bound synchronous computation, malformed worker IPC, process exhaustion, and oversized worker results.
 
 ## Invariants
 
@@ -16,6 +16,8 @@ Every HTTP request and calculation input is untrusted. Threats include oversized
 8. Public errors never expose raw internal exception details.
 9. Runtime dependencies are deliberately pinned and reviewed.
 10. Only explicitly registered direct public SDK operations can execute.
+11. Every calculation uses a fresh, parent-supervised child process.
+12. Worker IPC contains only an exact formula ID, normalized JSON inputs, and a result or stable error code.
 
 ## Transport controls
 
@@ -54,14 +56,18 @@ Every HTTP request and calculation input is untrusted. Threats include oversized
 
 - The initial registry exposes only four scalar BasicFinance operations.
 - All scalar inputs are decimal strings and each formula has a strict schema.
-- Normalized input size is limited to 16 KiB.
-- Concurrent calculations are limited to four.
-- The elapsed budget is 2,500 ms and is checked after synchronous SDK execution. It does not interrupt CPU-bound synchronous work.
-- The output passes through the Phase 4 bounded serializer.
+- Normalized input JSON is limited to 16,384 bytes.
+- Concurrent calculations are limited to four across the entire Node process by a shared admission gate. Excess work is rejected rather than queued.
+- Every calculation runs in a fresh child process. No worker pool or child reuse is present.
+- The parent enforces a 2,500 ms wall-clock deadline, including process startup and IPC, and terminates the child on timeout, malformed response, duplicate response, or process error.
+- Worker V8 old-space is set to 64 MiB. This is not a total RSS, native-memory, external-buffer, or operating-system cap.
+- Aggregate serialized output is limited to 131,072 bytes; existing recursive depth, node, collection, and string limits also apply.
+- Worker stdout/stderr are ignored. Only a minimal allowlist of operating-system path and temporary-directory variables is inherited.
+- Worker messages use strict JSON envelopes. Raw error messages, causes, details, diagnostics, and stack traces are never sent to the parent.
 - Pending validation is denied by default; per-formula opt-in requires an explicit rationale and the response discloses the pending status.
-- Expensive iterative, stochastic, optimization, market-data, and stateful operations are not registered.
+- Expensive iterative, stochastic, optimization, market-data, and stateful operations remain unregistered.
 
-Before registering computationally intensive operations, add worker/process isolation with hard timeouts, bounded memory, and termination behavior. Do not interpret the current elapsed check as hard CPU preemption.
+Cloud hosting must still configure operating-system/container CPU and memory quotas. The V8 old-space value is only one layer of resource control and must not be presented as a total process-memory guarantee.
 
 ## Operations
 
@@ -73,4 +79,4 @@ The service is stateless and does not require account identity. It does not reta
 
 ## Public release gates
 
-Host/Origin behavior, body limits, rate controls, error redaction, schema compatibility tests, calculation parity tests, input/output budgets, and adversarial checks must pass. Hosted release additionally requires worker/process isolation for any expensive operation and verified deployment configuration.
+Host/Origin behavior, body limits, rate controls, error redaction, schema compatibility tests, calculation parity tests, input/output budgets, isolated-worker timeout tests, shared concurrency tests, and adversarial checks must pass. Hosted release additionally requires deployment-level CPU/memory quotas and verified deployment configuration.

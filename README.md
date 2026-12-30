@@ -41,7 +41,7 @@ The four initial formulas currently carry upstream validationStatus pending. Eac
 - **Static authorization.** Only manually registered, statically imported operations can execute.
 - **Honest coverage.** Implemented and validated states remain separate. Non-implemented formulas are not exposed by discovery tools.
 - **Precision is correctness.** Decimal, MajikMoney, BigInt, date, and unit adapters preserve their wire semantics without routing financial amounts through JavaScript number.
-- **Bound every boundary.** HTTP payload size, input serialization, calculation concurrency, elapsed-time budget, Host/Origin validation, and rate limits are enforced.
+- **Bound every boundary.** HTTP request bytes, normalized calculation inputs, process-wide concurrency, worker deadline, worker V8 old-space, aggregate output, Host/Origin validation, and rate limits are enforced.
 - **Stateless by default.** No calculation inputs or outputs are persisted.
 
 ## Technology
@@ -85,6 +85,18 @@ The example environment file includes these controls:
 | RATE_LIMIT_WINDOW_MS | 60000 | Fixed rate-limit window. |
 | RATE_LIMIT_MAX_REQUESTS | 120 | Requests per window and direct socket peer. |
 
+Calculation budgets are fixed in reviewed server code, not supplied by an MCP caller or environment variable:
+
+| Limit | Value |
+|---|---:|
+| Normalized input JSON | 16,384 bytes |
+| Concurrent calculations per Node process | 4 |
+| Parent-enforced execution deadline | 2,500 ms |
+| Aggregate serialized output | 131,072 bytes |
+| Worker V8 old-space | 64 MiB |
+
+The 64 MiB setting limits V8 old-space only. It is not a total process RSS, native-memory, or operating-system quota. Cloud Run/container CPU and memory limits remain deployment responsibilities.
+
 For a public deployment, configure HOST=0.0.0.0 and supply the exact service Host value in MCP_ALLOWED_HOSTS. Add permitted browser/client Origins to MCP_ALLOWED_ORIGINS. Do not rely on forwarded IP headers; this implementation uses the direct socket peer for the in-memory rate limit.
 
 ## Architecture
@@ -99,15 +111,21 @@ For a public deployment, configure HOST=0.0.0.0 and supply the exact service Hos
             │
             ├── Catalogue service → QuantiFi catalogue adapter
             │
-            └── Calculation service → exact static executor registry
-                                       │
-                                       ▼
-                              QuantiFi adapter operations
-                                       │
-                                       ▼
-                              Published QuantiFi SDK
+            └── Calculation service → static formula registry
+                                      │
+                                      ▼
+                             Parent process supervisor
+                                      │ JSON IPC
+                                      ▼
+                             One child process per call
+                                      │
+                                      ▼
+                             Static QuantiFi adapter
+                                      │
+                                      ▼
+                             Published QuantiFi SDK
 
-The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money adapter is the only runtime import boundary for MajikMoney. Registry entries are trusted code and are never generated from catalogue metadata.
+The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money adapter is the only runtime import boundary for MajikMoney. Registry entries are trusted code and are never generated from catalogue metadata. Stateless HTTP creates a fresh MCP server/transport per request but shares one calculation service and a process-wide execution gate.
 
 ## Documentation
 
@@ -120,6 +138,8 @@ The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money
 - Documentation Index
 - Architecture and exact folder map
 - Phase 4 Verification Checklist
+- Phase 6 Verification Checklist
+- ADR 0007 — Isolated Calculation Processes
 
 ## Upstream dependency
 
@@ -130,11 +150,11 @@ The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money
 
 ## Exclusions
 
-Unregistered formulas, all iterative solvers, Monte Carlo and optimization workloads, live market data, brokerage, trading, payment processing, custody, accounting ledgers, automatic tax/accounting policy selection, professional advice, user accounts, persistence, and hard CPU preemption are outside this initial calculation surface.
+Unregistered formulas, iterative solvers, Monte Carlo and optimization workloads, live market data, brokerage, trading, payment processing, custody, accounting ledgers, automatic tax/accounting policy selection, professional advice, user accounts, and persistence remain outside this calculation surface. The Phase 6 V8 heap cap does not replace operating-system/container CPU and memory quotas; those are required during deployment.
 
 ## Verification status
 
-Phase 4 implementation is merged, but local typecheck, test, and build evidence remains outstanding. Phase 5 has focused parity and contract tests added; those commands also require a fresh local run. See docs/verification/PHASE_4_VERIFICATION.md and the Phase 5 implementation plan.
+Phase 4, Phase 5, and Phase 6 implementation work is present, but fresh local typecheck, test, and build evidence remains outstanding. See docs/verification/PHASE_4_VERIFICATION.md and docs/verification/PHASE_6_VERIFICATION.md. Do not treat merged code or an open pull request as proof that these commands passed.
 
 ## License
 

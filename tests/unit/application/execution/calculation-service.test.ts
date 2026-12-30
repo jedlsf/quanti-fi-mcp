@@ -1,14 +1,39 @@
 import { BasicFinance } from "@thezelijah/quanti-fi/basic-finance";
 import { describe, expect, it } from "vitest";
+import { serializeMcpResult } from "../../../../src/adapters/serialization/index.js";
 import { createQuantiFiCatalogAdapter } from "../../../../src/adapters/quanti-fi/catalog.js";
 import { createDefaultFormulaExecutorRegistry } from "../../../../src/application/execution/default-executors.js";
-import { createCalculationService } from "../../../../src/application/execution/calculation-service.js";
+import {
+  createCalculationService,
+} from "../../../../src/application/execution/calculation-service.js";
+import {
+  createCalculationExecutionGate,
+  type CalculationExecutionGate,
+} from "../../../../src/application/execution/execution-gate.js";
+import type { CalculationRunner } from "../../../../src/application/execution/calculation-runner.js";
+import type { JsonValue } from "../../../../src/core/types/json.js";
 import { createFormulaExecutorRegistry, createRegisteredFormulaExecutor } from "../../../../src/registry/executor-registry.js";
 
-function createService() {
+function createService(
+  runner?: CalculationRunner,
+  executionGate: CalculationExecutionGate = createCalculationExecutionGate(),
+) {
+  const registry = createDefaultFormulaExecutorRegistry();
+  const localRunner: CalculationRunner = runner ?? {
+    execute: async (formulaId, inputs): Promise<JsonValue> => {
+      const executor = registry.get(formulaId);
+      if (executor === undefined) {
+        throw new Error("Test runner received an unregistered formula.");
+      }
+      return serializeMcpResult(await executor.execute(inputs));
+    },
+  };
+
   return createCalculationService(
     createQuantiFiCatalogAdapter(),
-    createDefaultFormulaExecutorRegistry(),
+    registry,
+    localRunner,
+    executionGate,
   );
 }
 
@@ -77,6 +102,63 @@ describe("calculation service direct QuantiFi parity", () => {
     })).rejects.toMatchObject({ code: "FORMULA_NOT_EXECUTABLE" });
   });
 
+  it("rejects normalized input envelopes above the byte budget before execution", async () => {
+    const runner: CalculationRunner = {
+      execute: async () => "must not execute",
+    };
+    await expect(createService(runner).calculate({
+      formulaId: "BF.CAGR",
+      inputs: {
+        beginningValue: "100",
+        endingValue: "150",
+        periods: "3",
+        note: "x".repeat(16_384),
+      },
+    })).rejects.toMatchObject({ code: "RESOURCE_LIMIT_EXCEEDED" });
+  });
+
+  it("rejects serialized outputs above the aggregate output budget", async () => {
+    const runner: CalculationRunner = {
+      execute: async () => ({
+        first: "x".repeat(65_536),
+        second: "y".repeat(65_536),
+      }),
+    };
+    await expect(createService(runner).calculate({
+      formulaId: "BF.CAGR",
+      inputs: { beginningValue: "100", endingValue: "150", periods: "3" },
+    })).rejects.toMatchObject({ code: "RESOURCE_LIMIT_EXCEEDED" });
+  });
+
+  it("shares the concurrency cap across separate service instances", async () => {
+    const gate = createCalculationExecutionGate(4);
+    const releases: Array<(value: JsonValue) => void> = [];
+    const runner: CalculationRunner = {
+      execute: async () => new Promise<JsonValue>((resolve) => releases.push(resolve)),
+    };
+    const firstService = createService(runner, gate);
+    const secondService = createService(runner, gate);
+    const input = {
+      formulaId: "BF.CAGR",
+      inputs: { beginningValue: "100", endingValue: "150", periods: "3" },
+    };
+
+    const active = [
+      firstService.calculate(input),
+      secondService.calculate(input),
+      firstService.calculate(input),
+      secondService.calculate(input),
+    ];
+
+    expect(releases).toHaveLength(4);
+    await expect(firstService.calculate(input)).rejects.toMatchObject({
+      code: "RESOURCE_LIMIT_EXCEEDED",
+    });
+
+    for (const release of releases) release("1");
+    await expect(Promise.all(active)).resolves.toHaveLength(4);
+  });
+
   it("requires an explicit pending-validation opt-in for each registered formula", async () => {
     const executor = createRegisteredFormulaExecutor({
       formulaId: "BF.CAGR",
@@ -93,6 +175,8 @@ describe("calculation service direct QuantiFi parity", () => {
     const strictService = createCalculationService(
       createQuantiFiCatalogAdapter(),
       createFormulaExecutorRegistry([executor]),
+      { execute: async () => "must not execute" },
+      createCalculationExecutionGate(),
     );
 
     await expect(strictService.calculate({

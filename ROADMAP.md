@@ -7,8 +7,8 @@
 | 2 | MCP server factory and Streamable HTTP / stdio transports | Complete — merged PR #2 |
 | 3 | Catalogue adapter, compatibility checks and discovery | Complete — merged PR #2 |
 | 4 | Precision-safe adapters and explicit executor registry foundation | Implementation merged — verification pending |
-| 5 | Calculation tool and typed execution | Open PR #4 — verification pending |
-| 6 | Security hardening, resource isolation and adversarial coverage | Planned |
+| 5 | Calculation tool and typed execution | Merged PR #4 — verification pending |
+| 6 | Security hardening, resource isolation and adversarial coverage | Open PR #5 — verification pending |
 | 7 | Protocol-level end-to-end tests and developer documentation | Planned |
 | 8 | Cloud Run container and staging deployment | Planned |
 | 9 | Public ChatGPT connection and release | Planned |
@@ -41,7 +41,8 @@ Merged PR #3 delivered:
 
 ## Phase 5 — Calculation tool and typed execution
 
-The feature branch adds one quanti_fi_calculate tool, not one tool per formula. Every executor is explicitly registered in trusted application code with:
+Merged PR #4 delivered one quanti_fi_calculate tool, not one tool per formula. Every executor is explicitly registered in trusted application code with:
+
 - a stable formula ID;
 - exact public SDK operation identity;
 - ordered required parameter names;
@@ -49,15 +50,30 @@ The feature branch adds one quanti_fi_calculate tool, not one tool per formula. 
 - a statically imported QuantiFi handler;
 - an explicit validation policy.
 
-The first four operations are BF.CAGR, BF.PERCENTAGE_CHANGE, BF.RATIO, and BF.DISCOUNT_FACTOR. They accept Decimal strings only. The runtime checks implementation state, direct compatibility, exact mapping, API identity, return/input wire compatibility, and parameter order before execution. Pending validation requires individual opt-in with a review rationale and is disclosed in every result.
+The first four operations are BF.CAGR, BF.PERCENTAGE_CHANGE, BF.RATIO, and BF.DISCOUNT_FACTOR. They accept decimal strings only. The runtime checks implementation state, direct compatibility, exact mapping, API identity, return/input wire compatibility, and parameter order before execution. Pending validation requires individual opt-in with a review rationale and is disclosed in every result.
 
-Resource controls currently include 16 KiB input, four concurrent executions, a 2.5-second post-completion elapsed budget, and Phase 4 serializer limits. This elapsed check does not preempt synchronous CPU work; expensive operations remain excluded pending worker/process isolation.
+Phase 5 initially introduced 16 KiB inputs, four concurrent executions, a 2.5-second post-completion elapsed check, and Phase 4 serializer limits. The post-completion check did not preempt synchronous CPU work. Phase 6 replaces that weak execution boundary with process isolation and a parent-enforced deadline.
 
-Focused and full verification are still pending.
+**Verification remains open.** Fresh local typecheck, test, and build output must be recorded before marking Phase 5 verified.
 
-## Phase 6 — Security hardening
+## Phase 6 — Security hardening and resource isolation
 
-Expand request/input/depth/collection controls, bounded concurrency, true execution isolation for expensive synchronous methods, deadlines, error redaction, dependency review, and adversarial suites for the calculation surface.
+The Phase 6 implementation adds:
+
+- One fresh Node child process per calculation.
+- A strict JSON IPC request containing only formula ID and normalized inputs.
+- Static formula-ID lookup in the trusted default executor registry; no dynamic module or member selection.
+- A parent-enforced 2,500 ms wall-clock deadline that includes worker startup and kills synchronous runaway work.
+- A 64 MiB V8 old-space setting per worker.
+- A 131,072-byte aggregate serialized output limit.
+- A process-wide four-calculation admission gate shared across service instances and stateless HTTP requests.
+- A 16,384-byte normalized input limit retained from Phase 5.
+- An allowlisted worker environment, ignored stdout/stderr, strict IPC envelopes, and stable error-code redaction.
+- Adversarial tests for timeout termination, malformed IPC, oversized output, and private diagnostic suppression.
+
+The V8 old-space setting is not a total RSS/native-memory limit. Operating-system and container resource quotas remain a deployment-phase responsibility. The initial four formulas remain the only enabled operations; Phase 6 does not expand formula coverage.
+
+**Verification remains open.** Record fresh typecheck, test, build, and full-check output in docs/verification/PHASE_6_VERIFICATION.md.
 
 ## Phase 7 — End-to-end and docs
 
@@ -65,7 +81,7 @@ Deliver MCP Inspector instructions, protocol-level tool discovery/call tests, re
 
 ## Phase 8 — Deployment
 
-Deliver the Docker image, Cloud Run configuration, health checks, staging smoke tests, monitoring, and rollback procedures.
+Deliver the Docker image, Cloud Run configuration, health checks, staging smoke tests, monitoring, deployment-level CPU/memory limits, and rollback procedures.
 
 ## Phase 9 — Public release
 
