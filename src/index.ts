@@ -17,10 +17,12 @@ export { createQuantiFiCatalogAdapter } from "./adapters/quanti-fi/catalog.js";
 export {
   createCatalogService,
   type CatalogService,
+  type CatalogServiceOptions,
   type ListDomainsInput,
   type SearchFormulasInput,
   type QuantiFiMcpInfo,
   type QuantiFiMcpDomainSummary,
+  type QuantiFiMcpCapability,
 } from "./application/catalog/catalog-service.js";
 export type {
   CatalogDomainSummary,
@@ -28,6 +30,14 @@ export type {
   CatalogStats,
   FormulaCatalogPort,
 } from "./application/catalog/catalog-port.js";
+export {
+  createCalculationService,
+  CALCULATION_LIMITS,
+  type CalculationService,
+  type CalculationResult,
+  type CalculateFormulaInput,
+} from "./application/execution/calculation-service.js";
+export { createDefaultFormulaExecutorRegistry } from "./application/execution/default-executors.js";
 export { createMcpServer, type CreateMcpServerOptions } from "./server/create-server.js";
 export { createHttpServer, listenHttpServer, type HttpServerDependencies } from "./server/transport/http.js";
 export { startStdioServer } from "./server/transport/stdio.js";
@@ -73,6 +83,8 @@ export {
   createFormulaExecutorRegistry,
   createRegisteredFormulaExecutor,
   type FormulaExecutorDefinition,
+  type FormulaExecutorPublicApi,
   type FormulaExecutorRegistry,
+  type FormulaValidationPolicy,
   type RegisteredFormulaExecutor,
 } from "./registry/executor-registry.js";

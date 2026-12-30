@@ -4,10 +4,19 @@ import {
   createRegisteredFormulaExecutor,
 } from "../../../src/registry/executor-registry.js";
 
+const publicApi = {
+  importPath: "@thezelijah/quanti-fi/basic-finance",
+  exportName: "BasicFinance",
+  memberName: "cagr",
+  memberKind: "static-method" as const,
+};
+
 describe("static formula executor registry", () => {
   it("looks up only explicitly registered formula IDs", async () => {
     const executor = createRegisteredFormulaExecutor({
       formulaId: "BF.CAGR",
+      publicApi,
+      inputParameterNames: ["value"],
       parseInput: (value: unknown): { readonly value: string } => {
         if (typeof value !== "object" || value === null || !("value" in value)
           || typeof value.value !== "string") {
@@ -35,6 +44,8 @@ describe("static formula executor registry", () => {
   it("rejects duplicate formula IDs", () => {
     const create = () => createRegisteredFormulaExecutor({
       formulaId: "BF.CAGR",
+      publicApi,
+      inputParameterNames: ["value"],
       parseInput: (value: unknown) => value,
       execute: (value: unknown) => value,
     });
@@ -44,11 +55,26 @@ describe("static formula executor registry", () => {
   it("rejects blank and oversized formula IDs", () => {
     expect(() => createRegisteredFormulaExecutor({
       formulaId: " ",
+      publicApi,
+      inputParameterNames: ["value"],
       parseInput: (value: unknown) => value,
       execute: (value: unknown) => value,
     })).toThrow();
     expect(() => createRegisteredFormulaExecutor({
       formulaId: "A".repeat(129),
+      publicApi,
+      inputParameterNames: ["value"],
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    })).toThrow();
+  });
+
+  it("requires a rationale when allowing pending validation", () => {
+    expect(() => createRegisteredFormulaExecutor({
+      formulaId: "BF.CAGR",
+      publicApi,
+      inputParameterNames: ["value"],
+      validationPolicy: "allow-pending",
       parseInput: (value: unknown) => value,
       execute: (value: unknown) => value,
     })).toThrow();

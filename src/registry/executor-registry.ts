@@ -1,9 +1,28 @@
 import { QuantiFiMcpError } from "../core/errors/quanti-fi-mcp-error.js";
 
+/** Public SDK operation identity copied into a trusted static registration. */
+export interface FormulaExecutorPublicApi {
+  readonly importPath: string;
+  readonly exportName: string;
+  readonly memberName: string;
+  readonly memberKind: "function" | "static-method";
+}
+
+/** Policy for a formula whose upstream independent validation status is pending. */
+export type FormulaValidationPolicy = "validated-only" | "allow-pending";
+
 /** Typed definition for one explicitly approved formula executor. */
 export interface FormulaExecutorDefinition<TInput, TResult> {
   /** Stable formula identifier owned by the upstream QuantiFi catalogue. */
   readonly formulaId: string;
+  /** Exact public API operation identity; it is checked against the live descriptor. */
+  readonly publicApi: FormulaExecutorPublicApi;
+  /** Exact input field names and order expected by the registered parser. */
+  readonly inputParameterNames: readonly string[];
+  /** Default is validated-only. Pending formulas require explicit per-entry opt-in. */
+  readonly validationPolicy?: FormulaValidationPolicy;
+  /** Required review rationale when validationPolicy is allow-pending. */
+  readonly pendingValidationRationale?: string;
   /** Validates and converts untrusted wire input into the operation's exact input type. */
   readonly parseInput: (value: unknown) => TInput;
   /** Invokes one statically selected public SDK operation. */
@@ -11,11 +30,15 @@ export interface FormulaExecutorDefinition<TInput, TResult> {
 }
 
 /**
- * Type-erased registry entry. Its only untyped boundary is execute(unknown),
- * which always runs the formula-specific parser before the typed implementation.
+ * Type-erased registry entry. Its unknown input boundary always runs the
+ * formula-specific parser before invoking the typed implementation.
  */
 export interface RegisteredFormulaExecutor {
   readonly formulaId: string;
+  readonly publicApi: FormulaExecutorPublicApi;
+  readonly inputParameterNames: readonly string[];
+  readonly validationPolicy: FormulaValidationPolicy;
+  readonly pendingValidationRationale?: string;
   execute(value: unknown): Promise<unknown>;
 }
 
@@ -31,20 +54,47 @@ export interface FormulaExecutorRegistry {
 
 /**
  * Creates a safe type-erased wrapper around one typed executor definition.
- * @param definition Statically selected formula handler and its input parser.
+ * @param definition Statically selected formula handler, parser, and validation policy.
  * @returns Frozen registry entry that validates unknown input before execution.
- * @throws QuantiFiMcpError When the formula ID or handler definition is invalid.
+ * @throws QuantiFiMcpError When the formula ID, API identity, or policy is invalid.
  */
 export function createRegisteredFormulaExecutor<TInput, TResult>(
   definition: FormulaExecutorDefinition<TInput, TResult>,
 ): RegisteredFormulaExecutor {
   assertFormulaId(definition.formulaId);
+  assertPublicApi(definition.publicApi);
+  if (
+    !Array.isArray(definition.inputParameterNames) ||
+    definition.inputParameterNames.length === 0 ||
+    definition.inputParameterNames.some((name) => typeof name !== "string" || name.trim() !== name || name.length === 0)
+  ) {
+    throw invalidArgument("Formula executor requires an explicit ordered input parameter list.");
+  }
   if (typeof definition.parseInput !== "function" || typeof definition.execute !== "function") {
     throw invalidArgument("Formula executor requires an input parser and execute function.");
   }
 
+  const validationPolicy = definition.validationPolicy ?? "validated-only";
+  if (validationPolicy !== "validated-only" && validationPolicy !== "allow-pending") {
+    throw invalidArgument("Formula executor validation policy is unsupported.");
+  }
+
+  const rationale = definition.pendingValidationRationale;
+  if (validationPolicy === "allow-pending") {
+    if (typeof rationale !== "string" || rationale.trim().length < 20 || rationale.trim().length > 500) {
+      throw invalidArgument("Allowing pending validation requires a 20–500 character review rationale.");
+    }
+  }
+
+  const publicApi = Object.freeze({ ...definition.publicApi });
+  const inputParameterNames = Object.freeze([...definition.inputParameterNames]);
+
   return Object.freeze({
     formulaId: definition.formulaId,
+    publicApi,
+    inputParameterNames,
+    validationPolicy,
+    ...(rationale === undefined ? {} : { pendingValidationRationale: rationale.trim() }),
     execute: async (value: unknown): Promise<unknown> => {
       const input = definition.parseInput(value);
       return definition.execute(input);
@@ -54,10 +104,7 @@ export function createRegisteredFormulaExecutor<TInput, TResult>(
 
 /**
  * Creates a read-only formula-ID registry from explicit executor wrappers.
- *
- * No catalogue is read and no handler is inferred. The empty default is intentional:
- * calculation capability remains unavailable until a later phase explicitly registers
- * reviewed, parity-tested operations.
+ * No catalogue is read and no handler is inferred. Duplicate IDs fail closed.
  * @param executors Explicit executor wrappers to register.
  * @returns Registry with exact lookup and no mutation API.
  * @throws QuantiFiMcpError When an ID is invalid or duplicated.
@@ -72,6 +119,7 @@ export function createFormulaExecutorRegistry(
       throw invalidArgument("Formula registry entries must be executor objects.");
     }
     assertFormulaId(executor.formulaId);
+    assertPublicApi(executor.publicApi);
     if (typeof executor.execute !== "function") {
       throw invalidArgument("Formula registry entries must provide an execute function.");
     }
@@ -102,6 +150,22 @@ function assertFormulaId(value: string): void {
     /[\u0000-\u001f\u007f]/.test(value)
   ) {
     throw invalidArgument("Formula ID must be a trimmed, non-empty string of at most 128 characters.");
+  }
+}
+
+function assertPublicApi(value: FormulaExecutorPublicApi): void {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    typeof value.importPath !== "string" ||
+    value.importPath.length === 0 ||
+    typeof value.exportName !== "string" ||
+    value.exportName.length === 0 ||
+    typeof value.memberName !== "string" ||
+    value.memberName.length === 0 ||
+    (value.memberKind !== "function" && value.memberKind !== "static-method")
+  ) {
+    throw invalidArgument("Formula executor requires a complete public API operation identity.");
   }
 }
 

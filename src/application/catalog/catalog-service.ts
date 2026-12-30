@@ -33,6 +33,12 @@ export interface QuantiFiMcpDomainSummary {
   readonly validatedFormulaCount: number;
 }
 
+/** MCP capability identifiers advertised by QuantiFi MCP. */
+export type QuantiFiMcpCapability =
+  | "catalogue.discovery"
+  | "formula.metadata"
+  | "formula.calculation";
+
 /** Describes the runtime and the upstream catalogue contract. */
 export interface QuantiFiMcpInfo {
   readonly name: "quanti-fi";
@@ -43,8 +49,14 @@ export interface QuantiFiMcpInfo {
   readonly catalogueSchemaVersion: string;
   readonly discoverableFormulaCount: number;
   readonly discoverableOperationCount: number;
-  readonly capabilities: readonly ["catalogue.discovery", "formula.metadata"];
-  readonly calculationExecutionAvailable: false;
+  readonly capabilities: readonly QuantiFiMcpCapability[];
+  readonly calculationExecutionAvailable: boolean;
+}
+
+/** Configuration for the discovery service's advertised capabilities. */
+export interface CatalogServiceOptions {
+  /** True only when the composed MCP server has at least one static executor. */
+  readonly calculationExecutionAvailable?: boolean;
 }
 
 /** Application API for read-only catalogue discovery. */
@@ -59,10 +71,14 @@ export interface CatalogService {
  * Validates the upstream schema version once and creates the discovery use cases.
  * An unknown schema fails closed instead of allowing an unreviewed contract change.
  * @param catalog Application-owned port backed by the QuantiFi catalogue.
+ * @param options Capabilities available in the composed MCP server.
  * @returns Immutable info, domain-list, search and exact-description use cases.
  * @throws QuantiFiMcpError When the upstream schema version is unsupported.
  */
-export function createCatalogService(catalog: FormulaCatalogPort): CatalogService {
+export function createCatalogService(
+  catalog: FormulaCatalogPort,
+  options: CatalogServiceOptions = {},
+): CatalogService {
   if (catalog.schemaVersion !== SUPPORTED_CATALOG_SCHEMA_VERSION) {
     throw new QuantiFiMcpError({
       code: "CATALOG_SCHEMA_INCOMPATIBLE",
@@ -73,6 +89,13 @@ export function createCatalogService(catalog: FormulaCatalogPort): CatalogServic
       },
     });
   }
+
+  const calculationExecutionAvailable = options.calculationExecutionAvailable ?? false;
+  const capabilities: readonly QuantiFiMcpCapability[] = Object.freeze([
+    "catalogue.discovery",
+    "formula.metadata",
+    ...(calculationExecutionAvailable ? ["formula.calculation" as const] : []),
+  ]);
 
   return Object.freeze({
     getInfo: (): QuantiFiMcpInfo => {
@@ -86,8 +109,8 @@ export function createCatalogService(catalog: FormulaCatalogPort): CatalogServic
         catalogueSchemaVersion: catalog.schemaVersion,
         discoverableFormulaCount: formulas.length,
         discoverableOperationCount: formulas.reduce((total, formula) => total + formula.operations.length, 0),
-        capabilities: ["catalogue.discovery", "formula.metadata"] as const,
-        calculationExecutionAvailable: false as const,
+        capabilities,
+        calculationExecutionAvailable,
       });
     },
 

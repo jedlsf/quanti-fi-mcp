@@ -7,7 +7,15 @@ The registry owns exact lookup from explicitly approved stable formula IDs to ty
 - createRegisteredFormulaExecutor() captures one typed implementation and its formula-specific parser.
 - The wrapper exposes only an unknown input boundary and always parses before invoking the typed implementation.
 - createFormulaExecutorRegistry() creates a private, read-only Map with exact ID lookup and duplicate-ID rejection.
-- The registry is empty unless trusted application code explicitly supplies entries.
-- Catalogue discovery never populates this registry.
+- Catalogue discovery never populates the registry.
 
-This phase adds no formula registrations and connects no registry to MCP tools. Phase 5 may register only reviewed public QuantiFi operations after formula-specific input validation and direct-SDK parity tests. Unknown IDs fail closed. Never use reflection, dynamic imports, user-controlled method names, or property paths.
+## Phase 5 execution policy
+
+- Each registration declares a stable formula ID, exact public API identity, ordered required parameter names, parser, validation policy, and statically imported implementation.
+- The runtime checks that the upstream descriptor is implemented, exact-mapped, directly serializable, and still matches the registered public API and parameter order.
+- The default validation policy is validated-only.
+- allow-pending is an explicit per-registration opt-in and requires a 20–500 character review rationale. The calculation result always discloses that independent validation remains pending.
+- The default registry currently contains four scalar BasicFinance operations. Everything else remains discovery-only.
+- Duplicate IDs, unregistered IDs, metadata drift, unsupported shapes, and failed input parsing fail closed.
+
+Never derive executable handlers from catalogue metadata. Never use reflection, dynamic imports, user-controlled method names, property paths, expression evaluation, or the Commander CLI.
