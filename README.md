@@ -1,5 +1,9 @@
 # QuantiFi MCP
 
+[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+
+![npm](https://img.shields.io/npm/v/@thezelijah/quanti-fi) ![npm downloads](https://img.shields.io/npm/dm/@thezelijah/quanti-fi) [![Socket Badge](https://badge.socket.dev/npm/package/@thezelijah/quanti-fi)](https://badge.socket.dev/npm/package/@thezelijah/quanti-fi) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
+
 **Financial Intelligence & Mathematical Computation**
 
 QuantiFi MCP is a stateless Model Context Protocol server that exposes formula discovery and a curated calculation capability from the QuantiFi SDK to ChatGPT and other MCP-compatible clients.
@@ -8,24 +12,24 @@ It is an integration layer, not another formula engine. QuantiFi remains the sou
 
 ## Current capabilities
 
-| Tool | Purpose |
-|---|---|
-| quanti_fi_get_info | Server, SDK, catalogue schema, and active capability information. |
-| quanti_fi_list_domains | List financial domains, mathematical foundations, and cross-cutting capabilities. |
-| quanti_fi_search_formulas | Search implemented formula metadata by query and optional domain. |
-| quanti_fi_describe_formula | Retrieve the canonical descriptor for one implemented formula ID. |
-| quanti_fi_calculate | Execute one of four explicitly registered BasicFinance scalar formulas. |
+| Tool                       | Purpose                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| quanti_fi_get_info         | Server, SDK, catalogue schema, and active capability information.                 |
+| quanti_fi_list_domains     | List financial domains, mathematical foundations, and cross-cutting capabilities. |
+| quanti_fi_search_formulas  | Search implemented formula metadata by query and optional domain.                 |
+| quanti_fi_describe_formula | Retrieve the canonical descriptor for one implemented formula ID.                 |
+| quanti_fi_calculate        | Execute one of four explicitly registered BasicFinance scalar formulas.           |
 
 ### Initial calculation coverage
 
 The first execution surface is deliberately narrow:
 
-| Formula ID | QuantiFi method | Inputs |
-|---|---|---|
-| BF.CAGR | BasicFinance.cagr | beginningValue, endingValue, periods |
-| BF.PERCENTAGE_CHANGE | BasicFinance.percentageChange | previous, current |
-| BF.RATIO | BasicFinance.ratio | numerator, denominator |
-| BF.DISCOUNT_FACTOR | BasicFinance.discountFactor | ratePerPeriod, periods |
+| Formula ID           | QuantiFi method               | Inputs                               |
+| -------------------- | ----------------------------- | ------------------------------------ |
+| BF.CAGR              | BasicFinance.cagr             | beginningValue, endingValue, periods |
+| BF.PERCENTAGE_CHANGE | BasicFinance.percentageChange | previous, current                    |
+| BF.RATIO             | BasicFinance.ratio            | numerator, denominator               |
+| BF.DISCOUNT_FACTOR   | BasicFinance.discountFactor   | ratePerPeriod, periods               |
 
 All scalar inputs are finite decimal strings. JSON numbers are rejected. Results are serialized through the Phase 4 Decimal-safe boundary.
 
@@ -72,28 +76,28 @@ npm start
 
 The example environment file includes these controls:
 
-| Variable | Default | Purpose |
-|---|---:|---|
-| HOST | 127.0.0.1 | HTTP bind address. |
-| PORT | 8080 | HTTP port; Cloud Run injects PORT at runtime. |
-| MCP_ENDPOINT_PATH | /mcp | MCP endpoint path. |
-| MCP_ALLOWED_HOSTS | Local Host values derived from the port | Exact Host header allowlist, including a port when present. |
-| MCP_ALLOWED_ORIGINS | Local HTTP Origins derived from the port | Exact Origin allowlist. Requests without an Origin header are accepted. |
-| MAX_REQUEST_BYTES | 65536 | Maximum HTTP request body size. |
-| REQUEST_TIMEOUT_MS | 30000 | Node HTTP request timeout. |
-| RATE_LIMIT_WINDOW_MS | 60000 | Fixed rate-limit window. |
-| RATE_LIMIT_MAX_REQUESTS | 120 | Requests per window and direct socket peer. |
-| LOG_LEVEL | info | Minimum severity for structured HTTP request logs. |
+| Variable                |                                  Default | Purpose                                                                 |
+| ----------------------- | ---------------------------------------: | ----------------------------------------------------------------------- |
+| HOST                    |                                127.0.0.1 | HTTP bind address.                                                      |
+| PORT                    |                                     8080 | HTTP port; Cloud Run injects PORT at runtime.                           |
+| MCP_ENDPOINT_PATH       |                                     /mcp | MCP endpoint path.                                                      |
+| MCP_ALLOWED_HOSTS       |  Local Host values derived from the port | Exact Host header allowlist, including a port when present.             |
+| MCP_ALLOWED_ORIGINS     | Local HTTP Origins derived from the port | Exact Origin allowlist. Requests without an Origin header are accepted. |
+| MAX_REQUEST_BYTES       |                                    65536 | Maximum HTTP request body size.                                         |
+| REQUEST_TIMEOUT_MS      |                                    30000 | Node HTTP request timeout.                                              |
+| RATE_LIMIT_WINDOW_MS    |                                    60000 | Fixed rate-limit window.                                                |
+| RATE_LIMIT_MAX_REQUESTS |                                      120 | Requests per window and direct socket peer.                             |
+| LOG_LEVEL               |                                     info | Minimum severity for structured HTTP request logs.                      |
 
 Calculation budgets are fixed in reviewed server code, not supplied by an MCP caller or environment variable:
 
-| Limit | Value |
-|---|---:|
-| Normalized input JSON | 16,384 bytes |
-| Concurrent calculations per Node process | 4 |
-| Parent-enforced execution deadline | 2,500 ms |
-| Aggregate serialized output | 131,072 bytes |
-| Worker V8 old-space | 64 MiB |
+| Limit                                    |         Value |
+| ---------------------------------------- | ------------: |
+| Normalized input JSON                    |  16,384 bytes |
+| Concurrent calculations per Node process |             4 |
+| Parent-enforced execution deadline       |      2,500 ms |
+| Aggregate serialized output              | 131,072 bytes |
+| Worker V8 old-space                      |        64 MiB |
 
 The 64 MiB setting limits V8 old-space only. It is not a total process RSS, native-memory, or operating-system quota. Cloud Run/container CPU and memory limits remain deployment responsibilities.
 
