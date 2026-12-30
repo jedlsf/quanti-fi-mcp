@@ -23,7 +23,7 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 - Never expose formula descriptors marked planned, in-progress, or deferred through discovery tools.
 - An implemented descriptor is metadata, not an MCP executor and not proof of independent validation.
 - Never convert financial decimal strings to JavaScript `number`.
-- Use MajikMoney for currency-bearing inputs and results in the future calculation adapter.
+- Use MajikMoney for currency-bearing inputs and results. Only src/adapters/money may import or construct MajikMoney.
 - Do not infer FX rates, tax rules, accounting methods, jurisdictions, day-count conventions or business assumptions.
 - Do not log raw inputs, outputs, credentials, headers or stack traces.
 - Keep the initial runtime stateless; no database or calculation history.
@@ -34,13 +34,13 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 
 Transport calls MCP tools. Tools call application services. Application services call ports and adapters. Adapters call documented QuantiFi APIs. Core types and errors remain transport- and SDK-independent.
 
-Only `src/adapters/quanti-fi` may import QuantiFi. Only `src/adapters/money` may own MajikMoney conversion. Serialization is centralized in `src/adapters/serialization`.
+Only `src/adapters/quanti-fi` may import QuantiFi. Only `src/adapters/money` may import or own MajikMoney conversion. Serialization is centralized in `src/adapters/serialization`. No other source layer may convert these SDK values directly.
 
 ## Formula catalogue
 
 QuantiFi owns formula IDs and descriptors. MCP consumes the upstream `@thezelijah/quanti-fi/catalog` API and fails closed on an unsupported schema version. Never create a parallel local formula catalogue or scrape Markdown at runtime.
 
-Discovery tools expose only descriptors with `implementationStatus: "implemented"`. They preserve `validationStatus` exactly as upstream; implemented does not imply validated. The discovery server does not execute formulas. Formula calculation requires a separate static typed executor registry and tested adapters.
+Discovery tools expose only descriptors with `implementationStatus: "implemented"`. They preserve `validationStatus` exactly as upstream; implemented does not imply validated. The discovery server does not execute formulas. Phase 4 provides a bounded static typed executor-registry foundation and tested value-adapter contracts. The registry must remain empty until an operation is explicitly reviewed and registered with formula-specific input parsing and direct-SDK parity tests. Catalogue entries must never populate it automatically.
 
 ## CLI boundary
 
