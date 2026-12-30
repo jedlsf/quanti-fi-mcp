@@ -62,6 +62,7 @@ export function deserializeMajikMoney(value: unknown): MajikMoney {
   const keys = Object.keys(value);
   if (
     keys.length !== 3 ||
+    Object.getOwnPropertySymbols(value).length > 0 ||
     !Object.hasOwn(value, "__type") ||
     !Object.hasOwn(value, "amount") ||
     !Object.hasOwn(value, "currency")
@@ -69,23 +70,27 @@ export function deserializeMajikMoney(value: unknown): MajikMoney {
     throw invalidArgument("Money wire value has an invalid shape.");
   }
 
-  if (value.__type !== "MajikMoney") {
+  const typeMarker = readDataProperty(value, "__type");
+  const amount = readDataProperty(value, "amount");
+  const currency = readDataProperty(value, "currency");
+
+  if (typeMarker !== "MajikMoney") {
     throw invalidArgument("Money wire value has an unsupported type marker.");
   }
 
-  if (typeof value.amount !== "string") {
+  if (typeof amount !== "string") {
     throw invalidArgument("Money amount must be a minor-unit string.");
   }
-  assertMinorAmount(value.amount);
+  assertMinorAmount(amount);
 
-  if (typeof value.currency !== "string" || !isSupportedCurrency(value.currency)) {
+  if (typeof currency !== "string" || !isSupportedCurrency(currency)) {
     throw invalidArgument("Money currency must be a supported ISO 4217 code.");
   }
 
   const wireValue: MajikMoneyJSON = {
     __type: "MajikMoney",
-    amount: value.amount,
-    currency: value.currency,
+    amount,
+    currency,
   };
 
   try {
@@ -114,6 +119,14 @@ function assertMinorAmount(value: string): void {
 
 function isSupportedCurrency(value: string): boolean {
   return /^[A-Z]{3}$/.test(value) && Object.hasOwn(CURRENCIES, value);
+}
+
+function readDataProperty(value: Record<string, unknown>, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (descriptor === undefined || !("value" in descriptor)) {
+    throw invalidArgument("Money wire value must contain only data properties.");
+  }
+  return descriptor.value;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
