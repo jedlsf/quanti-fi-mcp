@@ -2,59 +2,60 @@
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Design, architecture, repository scaffold and Vitest foundation | In progress — this PR |
-| 1 | Upstream QuantiFi formula catalogue | Planned — separate QuantiFi PR |
-| 2 | MCP server factory and Streamable HTTP / stdio transports | Planned |
-| 3 | Catalogue adapter, compatibility checks and discovery | Planned |
+| 0 | Design, architecture, repository scaffold and Vitest foundation | Complete — merged PR #1 |
+| 1 | Upstream QuantiFi formula catalogue | Complete — QuantiFi 0.2.0 |
+| 2 | MCP server factory and Streamable HTTP / stdio transports | Implemented in this PR |
+| 3 | Catalogue adapter, compatibility checks and discovery | Implemented in this PR |
 | 4 | Precision-safe adapters and explicit executor registry | Planned |
-| 5 | All-domain tool registration and calculation execution | Planned |
-| 6 | Security limits, rate controls and adversarial coverage | Planned |
-| 7 | MCP end-to-end tests and developer documentation | Planned |
+| 5 | Calculation tool registration and typed execution | Planned |
+| 6 | Security hardening, resource controls and adversarial coverage | Planned |
+| 7 | Protocol-level end-to-end tests and developer documentation | Planned |
 | 8 | Cloud Run container and staging deployment | Planned |
-| 9 | Public ChatGPT plugin connection and release | Planned |
+| 9 | Public ChatGPT connection and release | Planned |
 
 ## Phase 0 — Design and scaffold
 
-Deliver product design, architecture decisions, exact folder structure, root docs and agent guidance, strict TypeScript configuration, Vitest configuration, environment parsing and typed integration errors.
-
-Acceptance: architecture and exclusions are explicit; Vitest is configured; initial unit tests exist; no non-implemented MCP tool or calculation is advertised.
+Delivered product design, architecture decisions, exact folder structure, root documentation and agent guidance, strict TypeScript configuration, Vitest configuration, environment parsing and typed integration errors.
 
 ## Phase 1 — Upstream formula catalogue
 
-Deliver stable IDs, serializable descriptors, semantic input/output metadata, assumptions, conventions, statuses, public package export, JSDoc and catalogue consistency tests in the QuantiFi repository.
+Delivered in QuantiFi 0.2.0. The published SDK exposes the immutable formula catalogue through `@thezelijah/quanti-fi/catalog`, including stable formula IDs, domain taxonomy, semantic input/output metadata, public API references, implementation/validation states, and schema version `1.0.0`.
 
-Acceptance: every executable public formula is represented or explicitly excluded; IDs are unique; planned/deferred formulas cannot be executed; public docs cover the API.
+## Phases 2–3 — MCP server and discovery
 
-## Phase 2 — MCP server and transports
+This PR delivers:
 
-Deliver server factory, protocol lifecycle, Streamable HTTP endpoint, local stdio transport, bounded request handling and graceful shutdown.
+- MCP server factory and four read-only discovery tools.
+- Stateless Streamable HTTP and local stdio transports.
+- `GET /healthz` liveness endpoint.
+- QuantiFi 0.2.0 public catalogue adapter and schema compatibility gate.
+- Domain listing, implemented-formula search and exact descriptor retrieval.
+- Request-size limits, Host/Origin allowlists, timeouts and bounded rate limiting.
 
-## Phase 3 — Formula discovery
-
-Deliver domain listing, search, describe application services backed exclusively by QuantiFi metadata and compatibility contract tests.
+Acceptance requires the discovery tools, transports, contract tests, and docs to land together. This phase does not provide calculation execution.
 
 ## Phase 4 — Typed adapters
 
-Deliver Decimal, MajikMoney, BigInt, date, unit and structured-model adapters plus explicit formula executors.
+Deliver Decimal, MajikMoney, BigInt, date, unit, and structured-model wire adapters. Each conversion must be loss-preserving, explicitly bounded, and covered by round-trip tests.
 
-## Phase 5 — Tool implementation
+## Phase 5 — Calculation tools
 
-Deliver stable MCP schemas and handlers, coverage reporting, and representative cross-domain parity tests.
+Deliver a static, typed formula-ID-to-executor registry; formula-specific input validation; a calculation tool; normalized output; direct QuantiFi parity tests; and a clear policy for implemented-but-unvalidated formulae. No reflection or user-controlled method dispatch.
 
 ## Phase 6 — Security hardening
 
-Deliver body/depth/collection limits, rate limiting, concurrency limits, deadlines, redaction, stable errors and adversarial tests.
+Expand body/depth/collection limits, rate controls, bounded concurrency, execution deadlines, error redaction, dependency review, and adversarial suites for the calculation surface.
 
-## Phase 7 — E2E and docs
+## Phase 7 — End-to-end and docs
 
-Deliver protocol-level tests, MCP Inspector instructions, examples and API reference finalization.
+Deliver MCP Inspector instructions, protocol-level tool discovery/call tests, realistic client examples, and complete API documentation.
 
 ## Phase 8 — Deployment
 
-Deliver Docker image, Cloud Run configuration, health checks, staging smoke tests, monitoring and rollback.
+Deliver the Docker image, Cloud Run configuration, health checks, staging smoke tests, monitoring, and rollback procedures.
 
-## Phase 9 — Public plugin
+## Phase 9 — Public release
 
-Deliver verified endpoint, ChatGPT connection metadata, listing materials, privacy and support docs, and publication review.
+Deliver a verified endpoint, ChatGPT connection metadata, listing materials, privacy/support docs, and publication review.
 
-Roadmap status is not proof of implementation. Only current code, tests and published upstream metadata establish supported capability.
+Roadmap status is not proof of implementation. Only merged code, passing verification, and published upstream metadata establish supported capabilities.

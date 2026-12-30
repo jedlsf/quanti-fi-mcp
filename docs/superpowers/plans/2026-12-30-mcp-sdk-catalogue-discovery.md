@@ -27,7 +27,8 @@
 ## Review Focus
 
 - Incompatible catalogue schema must stop service startup rather than silently degrade.
-- Formula descriptors with unsupported wire types remain discoverable metadata and are not advertised as MCP-callable.
+- Non-implemented descriptors must not appear in discovery tool results or counts.
+- Implemented-but-unvalidated entries preserve the upstream pending validation status.
 - Missing Host headers, disallowed Host/Origin values, and malformed URLs must be rejected safely.
 - Chunked request bodies must not bypass the request-size ceiling.
 - A full rate-limit key table must fail closed for new identities instead of growing without bound.
@@ -43,11 +44,9 @@
 - Test: `tests/unit/application/catalog/catalog-service.test.ts`
 - Test: `tests/contract/quanti-fi-catalog.test.ts`
 
-- [ ] Define transport-neutral catalogue port types matching the public descriptor structure.
-- [ ] Write service tests for version compatibility, domain filtering, implemented-only search, exact lookup, and invalid inputs.
-- [ ] Verify tests fail before implementation.
-- [ ] Implement the public SDK adapter and application service.
-- [ ] Run the focused tests and full test suite.
+- [x] Define transport-neutral catalogue port types matching the public descriptor structure.
+- [x] Add service tests for version compatibility, domain filtering, implemented-only search, exact lookup, and invalid inputs.
+- [ ] Verify tests fail before implementation and run focused/full suites (not run in this environment).
 
 ### Task 2: MCP tool registration and server factory
 
@@ -58,10 +57,10 @@
 - Modify: `src/index.ts`
 - Test: `tests/unit/server/catalog-tools.test.ts`
 
-- [ ] Register the four read-only discovery tools with strict Zod input schemas.
-- [ ] Return structured JSON and concise human-readable text.
-- [ ] Map known integration errors to safe tool errors; hide unexpected details.
-- [ ] Test exact tool names and verify no calculation tool is registered.
+- [x] Register the four read-only discovery tools with strict Zod input schemas.
+- [x] Return structured JSON and concise human-readable text.
+- [x] Map known integration errors to safe tool errors; hide unexpected details.
+- [x] Add registration test for exact tool names and absence of a calculation tool.
 
 ### Task 3: Configuration, HTTP/stdio transports, and request controls
 
@@ -79,44 +78,28 @@
 - Test: `tests/unit/security/rate-limiter.test.ts`
 - Test: `tests/integration/http-transport.test.ts`
 
-- [ ] Add validated allowed-host/origin and request-timeout configuration.
-- [ ] Test JSON body parsing, content-length rejection, chunked overflow, malformed JSON, and empty requests.
-- [ ] Test fixed-window limits, expiry, and maximum tracked identities.
-- [ ] Implement health route, MCP route, host/origin checks, body limits, and per-peer rate limiting.
-- [ ] Implement per-request stateless Streamable HTTP and long-lived stdio startup.
-- [ ] Run focused and full checks.
+- [x] Add validated allowed-host/origin and request-timeout configuration.
+- [x] Test JSON body parsing, content-length rejection, chunked overflow, malformed JSON, and empty requests.
+- [x] Test fixed-window limits, expiry, and maximum tracked identities.
+- [x] Implement health route, MCP route, host/origin checks, body limits, and per-peer rate limiting.
+- [x] Implement per-request stateless Streamable HTTP and long-lived stdio startup.
+- [ ] Run focused/full checks (not run in this environment).
 
 ### Task 4: Public documentation and release readiness
 
 **Files:**
-- Modify: `README.md`
-- Modify: `API_REFERENCE.md`
-- Modify: `MASTERPLAN.md`
-- Modify: `ROADMAP.md`
-- Modify: `AGENTS.md`
-- Modify: `docs/architecture/OVERVIEW.md`
-- Modify: `docs/architecture/FORMULA_CATALOG_INTEGRATION.md`
-- Modify: `docs/architecture/MCP_TOOL_CONTRACTS.md`
-- Modify: `docs/architecture/REPOSITORY_STRUCTURE.md`
-- Modify: `docs/architecture/SECURITY_MODEL.md`
-- Modify: `docs/architecture/TESTING_STRATEGY.md`
-- Modify: `src/server/README.md`
-- Modify: `src/application/README.md`
-- Modify: `src/adapters/quanti-fi/README.md`
-- Modify: `src/security/README.md`
-- Modify: `tests/README.md`
-- Modify: `docs/README.md`
+- Modify: root product docs, architecture docs, ADR index, folder READMEs, and test guide.
 
-- [ ] Remove stale references to the upstream catalogue being unavailable.
-- [ ] Document tool schemas, transports, configuration, and explicit calculation-execution exclusion.
-- [ ] Update phase statuses and source ownership.
-- [ ] Run typecheck, all tests, build, and documentation-link/path checks.
+- [x] Remove stale references to the upstream catalogue being unavailable.
+- [x] Document tool schemas, transports, configuration, and explicit calculation-execution exclusion.
+- [x] Update phase statuses and source ownership.
+- [ ] Run typecheck, all tests, build, and documentation-link/path checks (not run in this environment).
 
 ## Final verification
 
-- `npm run typecheck`
-- `npm test`
-- `npm run build`
-- `npm run check`
+- `npm run typecheck` — not run in this environment.
+- `npm test` — not run in this environment.
+- `npm run build` — not run in this environment.
+- `npm run check` — not run in this environment.
 
-No completion claim may be made without fresh output from the relevant command.
+The working environment could not resolve GitHub to clone the repository, and the default branch currently has no GitHub Actions workflow. Do not treat code inspection or static review as a substitute for executing these commands.

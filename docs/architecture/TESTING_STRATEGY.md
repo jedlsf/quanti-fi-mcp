@@ -6,31 +6,46 @@ Vitest is the required runner for unit, integration, contract, security and adve
 
 | Layer | Path | Purpose |
 |---|---|---|
-| Unit | tests/unit | Config, errors, validators, mappers and serializers. |
-| Integration | tests/integration | Application services connected to pinned QuantiFi package. |
-| Contract | tests/contract | MCP schemas, structured results and upstream catalogue compatibility. |
+| Unit | tests/unit | Configuration, error mapping, application catalogue behavior, rate limits, bounded body parsing, and tool registration. |
+| Integration | tests/integration | Node HTTP transport, health route, Host/Origin rejection, and HTTP body controls. |
+| Contract | tests/contract | Public QuantiFi 0.2.0 catalogue schema, package-version alignment, domain counts, stable IDs, and descriptor lookup. |
 | Security | tests/security | Request limits, rate limiting, redaction and transport guards. |
-| Adversarial | tests/adversarial | Malformed payloads, formula routing and hostile input regression. |
+| Adversarial | tests/adversarial | Malformed payloads, oversized chunked bodies, schema drift and hostile input regression. |
 | Fixtures | tests/fixtures | Deterministic synthetic and non-sensitive fixtures. |
 
 ## Commands
 
-npm test runs unit tests. npm run test:watch starts the local test loop. npm run typecheck runs strict TS checks. npm run build compiles. npm run check runs typecheck, tests and build.
+```sh
+npm run typecheck
+npm test
+npm run build
+npm run check
+```
 
-## Standards
+`npm run typecheck` checks production source and test TypeScript separately. `npm run check` runs typecheck, the complete Vitest suite and build.
 
-Use Vitest describe, it and expect. Keep tests deterministic and offline at unit level. Use decimal strings for financial values. Assert stable error codes and serialized shapes. Do not duplicate QuantiFi formula tests; verify adapter contracts and parity instead. Every bug fix adds a regression test.
+## Discovery contract coverage
 
-## Formula adapter coverage
+- Unsupported catalogue schema prevents service construction.
+- Server info reports the exact SDK/catalogue versions and calculation execution as unavailable.
+- Domain filters and implemented-only counts do not expose non-implemented formula entries.
+- Formula search uses upstream metadata and restricts results to implementation status implemented.
+- Exact lookup returns only implemented descriptors; unknown and non-implemented IDs return stable errors.
+- Adapter tests verify the actual published catalogue API and domain/count consistency.
+- A package contract test keeps the SDK dependency and server-version constant aligned with package metadata.
 
-Each adapter needs successful parity with direct public SDK invocation, required-input and unknown-field rejection tests, decimal round-trip, MajikMoney currency tests where relevant, BigInt and collection bounds where applicable, QuantiFi error mapping, and status/allowlist rejection.
+## Transport and security coverage
 
-## Catalogue consistency
+- Config allowlists, paths, sizes, timeouts and rate limits are validated.
+- Exact Host and Origin rules are tested.
+- Declared and chunked request bodies are bounded before JSON parsing.
+- Malformed JSON is rejected without disclosing parser internals.
+- Fixed-window rate limits expire and have a hard tracked-identity ceiling.
+- HTTP liveness and route handling are integration tested.
+- Public error responses do not include raw exception details.
 
-Tests fail when an executable formula lacks an executor, an executor points to a missing formula, IDs are duplicated, field types are unsupported or a planned/deferred formula becomes executable.
+## Future calculation adapter coverage
 
-## Security coverage
+Each executor requires direct parity with the public QuantiFi operation, formula-specific argument validation, unknown-field rejection, Decimal and BigInt round trips, MajikMoney currency tests where relevant, date/unit/collection bounds, upstream error mapping, and rejection of unsupported/non-implemented statuses.
 
-Oversized bodies are rejected before parsing; depth and collection bounds run predictably; large decimal and BigInt strings are rejected before conversion; property names cannot select code; rate limits and deadlines hold; logs and public errors do not leak payloads.
-
-Coverage thresholds are added when executable modules exist. Do not set artificial thresholds against placeholder folders.
+Tests remain deterministic. Do not duplicate QuantiFi formula implementation tests. Every bug fix adds a regression test.

@@ -2,7 +2,7 @@
   "name": "@thezelijah/quanti-fi-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "A public MCP server exposing implemented QuantiFi financial and mathematical calculations.",
+  "description": "A stateless MCP server for discovering QuantiFi financial and mathematical formula metadata.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -10,17 +10,16 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test && npm run build",
-    "start": "node dist/index.js"
+    "start": "node dist/main.js"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",
-    "@thezelijah/majik-money": "^2.2.0",
-    "@thezelijah/quanti-fi": "0.1.0",
+    "@thezelijah/quanti-fi": "0.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -44,6 +43,9 @@
     "business-finance",
     "model-context-protocol",
     "mcp",
-    "typescript"
+    "typescript",
+    "formula-catalogue",
+    "streamable-http",
+    "stdio"
   ]
 }

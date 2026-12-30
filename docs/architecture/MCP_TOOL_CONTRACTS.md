@@ -1,50 +1,57 @@
 # MCP Tool Contracts
 
-These are proposed contracts. They are not registered in the initial scaffold. Exact schemas must be verified against the selected MCP SDK v2 API and the upstream QuantiFi catalogue before runtime release.
+The discovery phase registers four read-only tools using strict Zod 4 input schemas and returns structured MCP content plus concise text. Handlers remain thin and delegate to the application catalogue service.
 
 ## Principles
 
-- Few stable tools; coverage comes from the catalogue, not one tool per formula.
-- Validate each input against a formula-specific contract.
-- Reject unknown fields unless the descriptor explicitly allows them.
-- Handlers are thin and delegate to application services.
-- Return structured content and concise human-readable output.
-- Do not claim professional advice.
+- Four stable tools; catalogue coverage does not generate one MCP tool per formula.
+- QuantiFi is the only source of formula descriptors.
+- Only implemented descriptors are exposed.
+- Preserve independent validation status.
+- Formula metadata is not an executable registry.
+- Reject unknown input keys.
+- Do not claim professional advice or execute calculations.
 
-## quanti_fi_get_info
+## `quanti_fi_get_info`
 
 Input: empty object.
 
-Output: server name/version, exact QuantiFi package version, catalogue schema version and capabilities.
+Output: server name/version, exact QuantiFi SDK version, catalogue schema version, discoverable implemented formula/operation counts, capability identifiers, and `calculationExecutionAvailable: false`.
 
-## quanti_fi_list_domains
+## `quanti_fi_list_domains`
 
-Optional inputs: includeFoundations boolean default true; includeTaxCapability boolean default true.
+Optional inputs:
 
-Output derived from upstream catalogue domain metadata, including domain identifier, category, name, summary and executable formula count.
+- `includeFoundations`: boolean, default true.
+- `includeTaxCapability`: boolean, default true.
 
-## quanti_fi_search_formulas
+Output: domain ID, category, name, summary, public import path when present, implemented/discoverable formula count, and independently validated formula count. Raw total formula counts that include planned/deferred entries are not exposed.
 
-Inputs: query string required, maximum 200 characters; optional exact domain ID; executableOnly boolean default true.
+## `quanti_fi_search_formulas`
 
-Output includes stable ID, name, summary, domain, implementation/validation status and required-input summary.
+Inputs:
 
-## quanti_fi_describe_formula
+- `query`: required trimmed string, 1–200 characters.
+- `domainId`: optional exact domain identifier, 1–64 characters.
 
-Input: exact formulaId string, maximum 128 characters.
+Only `implementationStatus: "implemented"` descriptors are returned. Items preserve upstream IDs, descriptions, status, operation metadata, public API references, input/output wire types, compatibility classification, and source details.
 
-Output includes canonical descriptor, field schemas, bounds, output types, units, currency, assumptions, conventions, public SDK method reference and statuses.
+## `quanti_fi_describe_formula`
 
-## quanti_fi_calculate
+Input:
 
-Inputs: exact formulaId and JSON inputs object matching the upstream descriptor.
+- `formulaId`: exact stable formula ID, trimmed, 1–128 characters.
 
-Output includes formula ID, QuantiFi version, normalized inputs, structured result, units/currency, assumptions/conventions, status and warnings.
+Returns one exact canonical descriptor only when the upstream implementation status is `implemented`. An unvalidated-but-implemented formula retains `validationStatus: "pending"`; no validation state is inferred.
 
-Execution rules: static allowlist only, executable upstream status only, public QuantiFi methods only, no arbitrary code or property dispatch, exact decimal strings, MajikMoney for money, BigInt strings, no implicit policy or FX assumptions, no default persistence.
+## No calculation tool in this phase
 
-## Wire types
+There is no `quanti_fi_calculate` tool. It will be added only after an explicit static executor registry, formula-specific argument validation, precision-safe SDK adapters, execution limits, and direct-SDK parity tests are complete. No user-controlled method name, property path, import path, expression, or Commander CLI invocation is executed.
 
-Decimal is a string. Money is an object with amount string and currency code. BigInt is a base-10 string. Date-only is YYYY-MM-DD. Physical quantity is a value string plus unit identifier. Matrices are bounded nested arrays of decimal strings.
+## Errors
 
-JSON numbers are accepted only when a specific contract requires a safe integer or bounded non-financial value.
+- `INVALID_ARGUMENT`: the supplied query or formula ID is malformed.
+- `CATALOG_SCHEMA_INCOMPATIBLE`: upstream schema version differs from the supported version.
+- `FORMULA_NOT_FOUND`: stable formula ID is absent.
+- `FORMULA_NOT_IMPLEMENTED`: descriptor exists but is not marked implemented.
+- `INTERNAL_ERROR`: generic safe failure; internal details are withheld.

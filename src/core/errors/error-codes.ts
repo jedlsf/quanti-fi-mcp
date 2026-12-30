@@ -1,6 +1,7 @@
 /** Stable service error identifiers exposed through MCP responses. */
 export const QUANTIFI_FI_MCP_ERROR_CODES = [
   "INVALID_ARGUMENT",
+  "CATALOG_SCHEMA_INCOMPATIBLE",
   "FORMULA_NOT_FOUND",
   "FORMULA_NOT_IMPLEMENTED",
   "FORMULA_NOT_VALIDATED",

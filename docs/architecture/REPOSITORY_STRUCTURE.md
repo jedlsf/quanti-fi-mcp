@@ -2,60 +2,81 @@
 
 This is the authoritative folder map. New files must have one clear owner.
 
+```text
 quanti-fi-mcp/
-- .github/PULL_REQUEST_TEMPLATE.md
-- deployment/cloud-run/.gitkeep
-- docs/README.md
-- docs/adr/ (three accepted architecture decisions)
-- docs/architecture/ (overview, structure, formula catalogue, tools, security, testing, deployment)
-- docs/superpowers/specs/2026-12-30-quanti-fi-mcp-design.md
-- docs/superpowers/plans/2026-12-30-quanti-fi-mcp-architecture.md
-- skills/quanti-fi-assistant/SKILL.md
-- src/adapters/{money,quanti-fi,serialization}/README.md
-- src/application/README.md
-- src/application/{catalog,services}/.gitkeep
-- src/config/env.ts
-- src/core/errors/{error-codes.ts,quanti-fi-mcp-error.ts,index.ts}
-- src/core/types/{json.ts,index.ts}
-- src/observability/README.md
-- src/registry/README.md
-- src/security/README.md
-- src/server/README.md
-- src/server/{tools,transport}/.gitkeep
-- src/index.ts
-- tests/README.md
-- tests/fixtures/.gitkeep
-- tests/integration/.gitkeep
-- tests/contract/.gitkeep
-- tests/security/.gitkeep
-- tests/adversarial/.gitkeep
-- tests/unit/config/env.test.ts
-- tests/unit/core/errors/quanti-fi-mcp-error.test.ts
-- root documentation, package, TypeScript, Vitest and environment files
+├── .github/PULL_REQUEST_TEMPLATE.md
+├── deployment/cloud-run/
+├── docs/
+│   ├── adr/
+│   ├── architecture/
+│   └── superpowers/
+│       ├── specs/
+│       └── plans/
+├── skills/quanti-fi-assistant/SKILL.md
+├── src/
+│   ├── adapters/
+│   │   ├── money/README.md
+│   │   ├── quanti-fi/catalog.ts
+│   │   └── serialization/README.md
+│   ├── application/
+│   │   ├── catalog/catalog-port.ts
+│   │   ├── catalog/catalog-service.ts
+│   │   └── services/
+│   ├── config/
+│   │   ├── env.ts
+│   │   └── version.ts
+│   ├── core/
+│   │   ├── errors/
+│   │   └── types/
+│   ├── observability/
+│   ├── registry/
+│   ├── security/
+│   │   ├── rate-limiter.ts
+│   │   └── request-body.ts
+│   ├── server/
+│   │   ├── create-server.ts
+│   │   ├── tools/catalog-tools.ts
+│   │   └── transport/
+│   │       ├── http.ts
+│   │       └── stdio.ts
+│   ├── index.ts
+│   └── main.ts
+└── tests/
+    ├── contract/
+    ├── fixtures/catalog.ts
+    ├── integration/http-transport.test.ts
+    ├── security/
+    └── unit/
+        ├── application/catalog/catalog-service.test.ts
+        ├── config/env.test.ts
+        ├── core/errors/
+        ├── security/
+        └── server/catalog-tools.test.ts
+```
 
 ## Ownership
 
 | Path | Responsibility |
 |---|---|
-| core/types | Transport-neutral shared types. |
+| core/types | Transport-neutral JSON and shared primitive types. |
 | core/errors | Stable integration errors. |
-| config | Environment parsing and immutable runtime config. |
-| adapters/quanti-fi | Public SDK imports and QuantiFi conversions. |
-| adapters/money | MajikMoney construction and serialization. |
-| adapters/serialization | JSON-safe result conversion. |
-| application/catalog | Formula discovery and description use cases. |
-| application/services | Calculation workflows. |
-| registry | Explicit formula-ID-to-adapter mapping. |
-| server/tools | MCP schemas and thin handlers. |
-| server/transport | HTTP and stdio wiring. |
-| security | Limits, rate controls and redaction. |
+| config | Runtime configuration and package/catalogue contract versions. |
+| adapters/quanti-fi | The only layer that imports public QuantiFi package exports. |
+| adapters/money | Future MajikMoney construction and serialization. |
+| adapters/serialization | Future JSON-safe financial and numeric result conversion. |
+| application/catalog | Application-owned catalogue port, compatibility checks and read-only discovery use cases. |
+| application/services | Future calculation workflows. |
+| registry | Future explicit typed formula-ID-to-executor registry; never a second catalogue. |
+| server/tools | MCP schemas and thin tool handlers. |
+| server/transport | Stateless Streamable HTTP and local stdio lifecycle. |
+| security | Request-body limits, Host/Origin guards, rate controls and future execution limits. |
 | observability | Health and aggregate operational telemetry. |
 | tests/unit | Isolated fast tests. |
-| tests/integration | Application-to-SDK tests. |
-| tests/contract | MCP and upstream catalogue compatibility. |
+| tests/integration | Server/transport behavior. |
+| tests/contract | Upstream catalogue and MCP contract compatibility. |
 | tests/security | Limits, redaction and abuse controls. |
-| tests/adversarial | Hostile input regression cases. |
+| tests/adversarial | Hostile-input regression cases. |
 
-Dependency direction: transport → tools → application → registry/adapters → public QuantiFi APIs. Core types and errors remain independent. Only adapters/quanti-fi may import QuantiFi. No internal QuantiFi imports.
+Dependency direction: transport → tools → application → ports/adapters → public QuantiFi catalogue API. Core types and errors remain independent. Only `src/adapters/quanti-fi` may import QuantiFi. No internal QuantiFi imports.
 
-A .gitkeep marks a planned directory; remove it when real implementation is added. Do not add placeholder exports that imply a feature works.
+Planned folders without implementations remain clearly marked by README or `.gitkeep`; they do not imply executable behavior.

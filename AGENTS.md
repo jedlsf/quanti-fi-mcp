@@ -4,7 +4,7 @@ Repository-level instructions for developers and coding agents.
 
 ## Product intent
 
-Build a public MCP integration for the actual @thezelijah/quanti-fi SDK. This repository is an adapter and server, not a duplicate calculation engine.
+Build a public MCP integration for the actual `@thezelijah/quanti-fi` SDK. This repository is an adapter and server, not a duplicate calculation engine.
 
 ## Required reading
 
@@ -13,31 +13,38 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 ## Engineering rules
 
 - Use TypeScript ESM and strict compiler settings.
-- Use Vitest for all unit tests. Do not add Jest or Node's built-in test runner.
-- No inferred any; prefer explicit types and unknown at untrusted boundaries.
-- Preserve exactOptionalPropertyTypes and noUncheckedIndexedAccess.
+- Use Vitest for all tests. Do not add Jest or Node's built-in test runner.
+- No inferred `any`; prefer explicit types and `unknown` at untrusted boundaries.
+- Preserve `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`.
 - Do not modify CI, release workflows or deployment configuration outside the approved scope.
-- Import QuantiFi documented package exports only. Never import internal src or dist paths.
+- Import QuantiFi documented package exports only. Never import internal `src` or `dist` paths.
 - Never reimplement financial or mathematical formulas.
 - Never dynamically dispatch from user-controlled method names or property paths.
-- Never expose formulas marked planned, in-progress or deferred.
-- Never convert financial decimal strings to JavaScript number.
-- Use MajikMoney for currency-bearing inputs and results.
+- Never expose formula descriptors marked planned, in-progress, or deferred through discovery tools.
+- An implemented descriptor is metadata, not an MCP executor and not proof of independent validation.
+- Never convert financial decimal strings to JavaScript `number`.
+- Use MajikMoney for currency-bearing inputs and results in the future calculation adapter.
 - Do not infer FX rates, tax rules, accounting methods, jurisdictions, day-count conventions or business assumptions.
 - Do not log raw inputs, outputs, credentials, headers or stack traces.
-- Keep initial runtime stateless; no database for calculation-only behavior.
-- Bound request size, depth, collections, decimal length, BigInt length, concurrency and execution time.
+- Keep the initial runtime stateless; no database or calculation history.
+- Bound request size, depth, collections, decimal length, BigInt length, concurrency and execution time as calculation support is introduced.
 - Every behavior change requires focused Vitest coverage and relevant integration/contract tests.
 
 ## Dependency direction
 
-Transport calls MCP tools. Tools call application services. Application services call the registry and adapters. Adapters call documented QuantiFi APIs. Core types and errors remain transport- and SDK-independent.
+Transport calls MCP tools. Tools call application services. Application services call ports and adapters. Adapters call documented QuantiFi APIs. Core types and errors remain transport- and SDK-independent.
 
-Only src/adapters/quanti-fi may import QuantiFi. Only src/adapters/money may own MajikMoney conversion. Serialization is centralized in src/adapters/serialization.
+Only `src/adapters/quanti-fi` may import QuantiFi. Only `src/adapters/money` may own MajikMoney conversion. Serialization is centralized in `src/adapters/serialization`.
 
 ## Formula catalogue
 
-QuantiFi owns formula IDs and descriptors. MCP consumes upstream metadata and keeps only explicit typed executors. Never create a parallel local formula catalogue. If the upstream catalogue is missing or incompatible, fail closed.
+QuantiFi owns formula IDs and descriptors. MCP consumes the upstream `@thezelijah/quanti-fi/catalog` API and fails closed on an unsupported schema version. Never create a parallel local formula catalogue or scrape Markdown at runtime.
+
+Discovery tools expose only descriptors with `implementationStatus: "implemented"`. They preserve `validationStatus` exactly as upstream; implemented does not imply validated. The discovery server does not execute formulas. Formula calculation requires a separate static typed executor registry and tested adapters.
+
+## CLI boundary
+
+The QuantiFi Commander CLI is a separate developer-facing terminal interface. Do not spawn it from the MCP server, parse its console output, or use process invocation as an SDK adapter. Call documented package APIs in-process.
 
 ## Test commands
 
