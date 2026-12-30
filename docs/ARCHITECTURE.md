@@ -113,8 +113,8 @@ The Streamable HTTP service is sessionless. Each MCP POST request creates a fres
 - Only those two fixed probe paths bypass Host/Origin validation.
 - All MCP and other application routes retain Host/Origin checks.
 - Request bodies are bounded before JSON parsing.
-- Rate limiting uses the direct socket peer; forwarded IP headers are not trusted.
-- Completion logs contain only operational metadata and exclude request contents, financial values, credentials, headers, remote IP addresses, and stack traces.
+- Rate limiting uses the direct socket peer by default; arbitrary forwarded IP headers are never trusted. A proxy identity header is accepted only when explicitly configured and overwritten by a trusted ingress layer that blocks direct access.
+- Completion logs contain only operational metadata and exclude request contents, financial values, credentials, headers, remote IP addresses, and stack traces.\n- Public Cloud Run uses an external HTTPS load balancer and Cloud Armor; Cloud Run ingress is restricted to load-balancer traffic. The load balancer overwrites the configured client-IP header, and the app validates it before using it as the secondary rate-limit identity.
 - Shutdown withdraws readiness, stops new connections, closes idle sockets, drains active work, and force-closes remaining connections after a bounded period.
 
 ## Dependency direction

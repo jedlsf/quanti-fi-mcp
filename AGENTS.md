@@ -67,7 +67,7 @@ Core types and errors remain independent of transport and external SDKs. Do not 
 - Keep Host and Origin checks enabled on MCP and application routes.
 - Only `/healthz` and `/readyz` may bypass those checks, and only for fixed platform-probe responses.
 - Mark readiness false before graceful shutdown.
-- Keep the checked-in Cloud Run workflow IAM-authenticated. Do not grant unauthenticated access without an explicit public-release security decision.
+- Keep the checked-in staging Cloud Run workflow IAM-authenticated. The separate public deployment must use the external HTTPS load balancer, Cloud Armor, Cloud Run internal-and-cloud-load-balancing ingress, and a load-balancer-overwritten client-IP header. Never expose a public Cloud Run service with unrestricted ingress. Do not parse arbitrary X-Forwarded-For values.
 - Keep explicit CPU, memory, concurrency, timeout, scale, and probe limits.
 - A worker V8 old-space limit is not a total process-memory limit.
 - Do not add request payloads, formula IDs/inputs/results, credentials, remote addresses, or headers to logs.

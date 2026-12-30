@@ -280,12 +280,12 @@ The main environment settings are:
 | `MAX_REQUEST_BYTES` | `65536` | Maximum HTTP request-body size. |
 | `REQUEST_TIMEOUT_MS` | `30000` | Node HTTP request timeout. |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit time window. |
-| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests allowed in a window for one direct connection peer. |
+| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests allowed in a window for one rate-limit identity. |\n| `MCP_CLIENT_IP_HEADER` | Empty | Optional trusted proxy header for one client IP. Never set this for a directly reachable service or to an arbitrary X-Forwarded-For header. |
 | `LOG_LEVEL` | `info` | Minimum severity for structured request logs. |
 
 The HTTP Host and Origin checks are deliberate security controls. When hosting the server, set the allowlists to the exact values expected from the connecting client. Requests without an Origin header are permitted for non-browser clients.
 
-The rate limiter is in memory and applies per Node process. It is not a shared limit across multiple Cloud Run instances.
+The rate limiter is in memory and applies per Node process. It is not a shared limit across multiple Cloud Run instances. The default identity is the direct socket peer. The optional MCP_CLIENT_IP_HEADER is used only when a trusted front door overwrites that header and blocks all direct paths to the service. The public Cloud Run blueprint pairs it with a Cloud Armor IP-based edge limit.
 
 Calculation-specific limits are fixed in reviewed server code rather than supplied by the client:
 
@@ -341,6 +341,21 @@ For Cloud Run, see the [Deployment Guide](docs/DEPLOYMENT.md).
 
 ## 10. Public hosted access
 
-The repository's Cloud Run workflow currently deploys a **private, IAM-authenticated staging service**. It is not a public MCP endpoint and its Google identity token is not a general-purpose client credential. Do not remove IAM protection simply to make a client connect.
+The private staging workflow remains IAM-authenticated. Do not remove its IAM protection or reuse its service as the public endpoint.
 
-Before public plugin publication, the project needs a reviewed public authentication and abuse-control model, a verified HTTPS MCP endpoint, and the listing and review materials described in [Plugin Release](docs/PLUGIN_RELEASE.md).
+For an anonymous public deployment, use the separate Terraform module in deploy/public-cloud-run. It creates a dedicated Cloud Run service that:
+- allows unauthenticated invocation only through the external HTTPS load balancer;
+- uses Cloud Run ingress restricted to internal and Cloud Load Balancing traffic, so the public run.app route cannot bypass the edge policy;
+- applies a Cloud Armor per-source-IP throttle shared across instances;
+- injects X-QuantiFi-Client-IP at the load balancer, replacing any client-supplied value;
+- uses that exact header for the server's per-process secondary limiter.
+
+Follow docs/DEPLOYMENT.md for image publishing, DNS, TLS certificate readiness, Terraform, and public smoke testing. A live public MCP URL is not included in this source repository.
+
+For a ChatGPT/Codex public plugin package, set QUANTIFI_MCP_URL, QUANTIFI_WEBSITE_URL, QUANTIFI_SUPPORT_URL, QUANTIFI_PRIVACY_URL, QUANTIFI_TERMS_URL, and OPENAI_PLUGIN_DEMO_URL, then run:
+
+~~~powershell
+.\scripts\package-openai-plugin.ps1
+~~~
+
+The script requires real HTTPS URLs and emits the portable plugin.json/mcp.json package under dist. Do not upload until the five positive and three negative review cases have actually been run, the demo is publicly accessible, and the publisher has completed the required identity verification.

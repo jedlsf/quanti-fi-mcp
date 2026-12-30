@@ -88,15 +88,19 @@ The worker's 64 MiB V8 old-space setting is not a total process-memory limit. Ho
 
 ## Hosted deployment
 
-The repository includes a Dockerfile and a Google Cloud Run deployment workflow for **private, IAM-authenticated staging**. It does not create a public service or grant unauthenticated access. A real staging deployment still requires an operator-owned Google Cloud project and successful smoke testing.
+The repository includes a Dockerfile and an IAM-authenticated Cloud Run workflow for private staging. Keep that workflow private.
 
-See [Deployment Guide](docs/DEPLOYMENT.md).
+A separate public deployment blueprint is available under [deploy/public-cloud-run](deploy/public-cloud-run). It provisions a dedicated anonymous service behind a global HTTPS Application Load Balancer and Cloud Armor. Cloud Run ingress is restricted to load-balancer traffic, and the load balancer overwrites a dedicated client-IP header used by the application limiter. The existing staging service is not modified.
+
+A public deployment is not created by merging this repository. It requires an operator-owned Google Cloud project, a custom domain and DNS, a published container image, Terraform apply, and external smoke testing. See [Deployment Guide](docs/DEPLOYMENT.md).
 
 ## Public plugin publication
 
-This source repository is MCP-server-ready, but it is **not yet a public ChatGPT plugin listing**. The checked-in Cloud Run deployment is private and IAM-authenticated, and no verified public MCP endpoint is included. Do not configure clients with a guessed endpoint or expose the staging service by removing its IAM protection.
+QuantiFi is designed to be free and anonymous: no account, OAuth flow, API key, payment, or user-specific data connection is required. The portable Agent Plugins package uses MCP authentication type `none`. The server is stateless and does not persist calculation history. Infrastructure providers may process connection and operational metadata; the privacy policy must describe those practices accurately.
 
-Public publication needs a separately reviewed authentication and abuse-control design, a verified HTTPS MCP endpoint, public privacy/terms/support pages, listing assets and publisher details, and the required review materials. The [Plugin Release Guide](docs/PLUGIN_RELEASE.md) records the remaining gates.
+The repository now includes a package generator, listing metadata, original SVG icons, five positive and three negative review-case drafts, and a public Cloud Run deployment blueprint. The package generator requires the real HTTPS MCP endpoint, product/support/privacy/terms URLs, and a reviewer-accessible demo URL. It deliberately refuses example or placeholder values. The public deployment script also requires a digest-pinned Node base image for reproducible container builds.
+
+This PR does not deploy a service, create DNS records, complete domain verification, record the review demo, submit the package, or claim approval. See [Plugin Release Guide](docs/PLUGIN_RELEASE.md) for the remaining operator and review gates.
 
 ## Documentation
 

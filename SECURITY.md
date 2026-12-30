@@ -33,13 +33,13 @@ The service is stateless by default and has no database or calculation-history f
 
 ## Deployment limits
 
-The checked-in Cloud Run workflow is private and requires IAM authentication. It does not grant public unauthenticated access. Public access requires a separate review of authentication, abuse prevention, rate limits, privacy disclosures, monitoring, and incident response.
+The checked-in Cloud Run staging workflow remains private and requires IAM authentication. The separate public deployment blueprint uses an external HTTPS load balancer, Cloud Armor IP throttling, Cloud Run ingress restricted to load-balancer traffic, and a load-balancer-overwritten client-IP header. The Cloud Run service grants unauthenticated invocation only behind that ingress boundary; do not expose its default run.app route or deploy it with open ingress. The application trusts the configured client-IP header only in this deployment topology. It never parses arbitrary X-Forwarded-For values. The public deployment script assigns a dedicated runtime service account and grants it no application API roles. Keep the Cloud Armor policy enabled and monitor its rate-limit decisions.
 
 The in-memory rate limiter applies to one Node process; it is not a global limit across hosted instances. The 64 MiB worker setting limits V8 old-space only and is not a total process-memory or operating-system quota. Hosted deployments must enforce their own CPU and memory limits.
 
 ## Data handling
 
-The server does not persist formula search requests, calculation inputs, calculation results, or calculation history by default. Do not add persistence, analytics, or external data collection without a separate design and an updated privacy review.
+The service does not require user accounts, access personal financial accounts, or persist formula search requests, calculation inputs, calculation results, or calculation history by default. Public hosting still processes network connection metadata such as client IP addresses at the load-balancing/security layer, and the hosting platform may retain infrastructure logs according to its configured policies. The public privacy policy must describe those operations, retention, and any support contact. Do not claim that no data is processed or collected at the infrastructure layer.
 
 ## Safe testing
 

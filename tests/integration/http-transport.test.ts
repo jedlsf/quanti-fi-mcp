@@ -181,6 +181,38 @@ describe("stateless HTTP transport", () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it("uses the configured trusted proxy IP header for rate-limit identity", async () => {
+    const { url } = await startServer({
+      MCP_CLIENT_IP_HEADER: "x-quanti-fi-client-ip",
+      RATE_LIMIT_MAX_REQUESTS: "1",
+    });
+    const request = (address: string) => sendRequest(`${url}/mcp`, {
+      headers: { "x-quanti-fi-client-ip": address },
+    });
+
+    const first = await request("192.0.2.10");
+    const repeated = await request("192.0.2.10");
+    const separate = await request("192.0.2.11");
+
+    expect(first.statusCode).not.toBe(429);
+    expect(repeated.statusCode).toBe(429);
+    expect(JSON.parse(repeated.body) as unknown).toEqual({ error: "RATE_LIMITED" });
+    expect(separate.statusCode).not.toBe(429);
+  });
+
+  it("fails closed when the configured trusted proxy IP header is missing or invalid", async () => {
+    const { url } = await startServer({ MCP_CLIENT_IP_HEADER: "x-quanti-fi-client-ip" });
+    const missing = await sendRequest(`${url}/mcp`);
+    const invalid = await sendRequest(`${url}/mcp`, {
+      headers: { "x-quanti-fi-client-ip": "spoofed, 192.0.2.10" },
+    });
+
+    expect(missing.statusCode).toBe(400);
+    expect(JSON.parse(missing.body) as unknown).toEqual({ error: "INVALID_CLIENT_IDENTITY" });
+    expect(invalid.statusCode).toBe(400);
+    expect(JSON.parse(invalid.body) as unknown).toEqual({ error: "INVALID_CLIENT_IDENTITY" });
+  });
+
   it("rejects oversized JSON bodies before invoking the MCP server", async () => {
     const { url } = await startServer({ MAX_REQUEST_BYTES: "1024" });
     const body = JSON.stringify({ jsonrpc: "2.0", method: "initialize", id: 1, params: {} }).padEnd(1_025, " ");

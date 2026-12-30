@@ -1,92 +1,176 @@
-# Public Plugin Release Guide
+# Public ChatGPT/Codex Plugin Release Guide
 
-**Status: Not ready for public submission.**
+## Release state
 
-The source code implements an MCP server and includes a local developer installation guide. The Cloud Run deployment currently targets private, IAM-authenticated staging. No verified public MCP endpoint or public-client authentication flow is configured in this repository.
+**Source-level public-release preparation is included; public deployment and submission are still pending.**
 
-Do not publish a placeholder manifest, invent an endpoint, or remove Cloud Run IAM protection as a shortcut. A private plugin saved to an account is also not the same thing as a public directory submission.
+QuantiFi is intended to be free and usable by all eligible plugin users without an account, OAuth authorization, API key, purchase, or personal-data connection. The supported Agent Plugins MCP configuration uses auth type none.
 
-## Technical gates
+This repository contains:
+- A separate anonymous Cloud Run deployment path behind an external HTTPS load balancer and Cloud Armor.
+- A trusted client-IP header boundary for secondary application rate limiting.
+- A portable plugin package generator for plugin.json and mcp.json.
+- A QuantiFi listing description, Finance category, three starter prompts, publisher metadata, and original SVG icons.
+- Five positive and three negative review-case drafts.
+- A PowerShell ZIP packaging script.
 
-Before preparing a public plugin package:
+Merging this PR does not deploy the service, create DNS records, prove domain ownership, create missing product/legal pages, record a demo, run review tests, upload a package, or publish a directory listing.
 
-- Deploy a real HTTPS MCP endpoint at `/mcp`.
-- Decide and implement authentication that the target MCP host and public reviewers can use. The current Google Cloud IAM identity-token smoke test is for staging; it is not a general credential configuration for public clients.
-- Review rate limiting, abuse prevention, request quotas, concurrency, monitoring, and incident response. The current in-memory limiter applies per process, not globally across instances.
-- Verify Host/Origin behavior and run the complete protocol and calculation smoke test against the public endpoint.
-- Keep the calculation disclosure: the four registered formulas currently report upstream validation as pending.
-- Verify all tool annotations against their actual behavior. Read-only discovery tools and calculation tools must be described accurately; do not label calculations as read-only.
-- Prepare a single-server package with a valid Agent Plugins manifest and a portable MCP configuration that contains the verified endpoint and authentication settings. Do not include secrets.
-- Rebuild and inspect the exact ZIP before uploading it.
+## Intended listing
 
-The public package must use the supported portable `plugin.json` and `mcp.json` formats. The repository itself is a Node.js source project, so do not upload the entire repository as though it were a one-directory plugin package.
+| Field | Draft value |
+|---|---|
+| Display name | QuantiFi |
+| Short description | Financial formula tools |
+| Category | Finance |
+| Publisher | Josef Elijah Fabian (individual) |
+| Price | Free; no paid features or in-plugin purchases |
+| Authentication | None; no sign-in |
+| Capabilities | Formula discovery, formula descriptions, curated calculations |
+| Country targeting | No country restriction in the package metadata |
+| Website | Supplied at package-build time |
+| Support | Supplied at package-build time |
+| Privacy policy | Supplied at package-build time |
+| Terms of service | Supplied at package-build time |
 
-## Listing and publisher information
+The selected and verified developer identity in the OpenAI Platform dashboard controls the directory publisher identity. Complete individual verification there; do not assume that the manifest display name itself completes verification.
 
-A public listing needs confirmed values for:
+### Draft listing description
 
-- Display name and short description (each no more than 30 characters).
-- A complete description of supported behavior and intended users.
-- The verified individual or business developer identity.
-- The correct supported category.
-- Up to three user prompts.
-- A public website page that identifies the plugin and publisher.
-- A public support page with a working way to get help.
-- A published privacy policy that matches actual data practices.
-- Published terms of service that apply to this plugin.
-- Actual square logo and composer-icon assets.
-- Release notes, country targeting, and any required translations.
+Discover financial formulas, inspect their inputs and assumptions, and run four curated precision-conscious calculations through the QuantiFi SDK. QuantiFi is free to use and does not require an account, OAuth connection, or personal financial account access. It does not store calculation history. The four currently enabled calculations disclose that their upstream validation status is pending.
 
-Do not invent or assume legal commitments, developer verification, supported countries, or data-retention practices. The current service is stateless and does not store calculation history by default, but hosting logs, authentication, and operational monitoring must also be covered accurately by the privacy policy.
+### Starter prompts
 
-The supported plugin categories include `Finance`, `Data & Analytics`, `Developer Tools`, and others. Select one based on the plugin's primary user task; do not select a category just because it sounds relevant.
+1. Find the formula for compound annual growth rate and explain its inputs.
+2. Describe the BF.RATIO formula and the data it requires.
+3. Calculate the percentage change from 80 to 100.
 
-## Suggested user prompts
+## Data and authentication model
 
-These are draft prompts based on the current five-tool interface. Confirm that they represent the intended public behavior before submission:
+The MCP endpoint is anonymous. It does not require user identity, collect account credentials, access bank/brokerage accounts, or write to user-controlled systems. It does not persist search requests, calculation inputs, calculation outputs, or calculation history by default.
 
-- "Find the formula for compound annual growth rate and explain its inputs."
-- "Show me the financial and mathematical domains available in QuantiFi."
-- "Describe the BF.RATIO formula and its input requirements."
-- "Calculate the ratio of 3 to 2."
-- "Calculate the percentage change from 80 to 100."
+This does not mean that no data is processed. Network infrastructure and Cloud Armor may process client IP addresses and connection metadata, and Google Cloud may retain infrastructure/security logs according to project configuration. The QuantiFi privacy policy must disclose the applicable data categories, purposes, retention, providers, and contact route before packaging. Do not claim zero data collection or omit infrastructure logging from privacy disclosures.
 
-## Draft review coverage
+The public deployment uses:
+- A dedicated runtime service account with no application API roles assigned by the deployment script.
+- Cloud Run ingress restricted to internal and Cloud Load Balancing traffic.
+- Unauthenticated invocation only through the HTTPS load balancer.
+- Cloud Armor per-source-IP throttling before requests reach Cloud Run.
+- A load-balancer-overwritten X-QuantiFi-Client-IP header, validated by the app and used for the per-process secondary limiter.
+- Bounded request bodies, strict tool schemas, static formula registrations, isolated calculation workers, concurrency/time/output limits, and safe application logs.
 
-The public review package for this single MCP server will need five positive and three negative test cases. These are candidate scenarios, not executed results.
+Do not deploy an open-ingress public Cloud Run service. Do not rely on a process-local rate limiter as the only control across multiple instances. Do not trust arbitrary X-Forwarded-For values.
 
-**Positive cases**
+## Required package-build inputs
 
-1. Discover server information and verify that the response reports the current tool capabilities.
-2. List domains with the default options and confirm the result is based on upstream catalogue metadata.
-3. Search for the CAGR formula and inspect the returned stable ID and input names.
-4. Describe `BF.RATIO` and verify that the canonical descriptor is returned.
-5. Calculate `BF.RATIO` using decimal-string inputs and verify that the response includes the formula ID, result, upstream validation state, and any validation notice.
+Run the package generator only after the public endpoint and all public pages are real:
 
-**Negative cases**
+~~~powershell
+$env:QUANTIFI_MCP_URL = "https://<mcp-domain>/mcp"
+$env:QUANTIFI_WEBSITE_URL = "https://<product-page>"
+$env:QUANTIFI_SUPPORT_URL = "https://<support-page>"
+$env:QUANTIFI_PRIVACY_URL = "https://<privacy-policy>"
+$env:QUANTIFI_TERMS_URL = "https://<terms-page>"
+$env:OPENAI_PLUGIN_DEMO_URL = "https://<public-demo-recording>"
+.\scripts\package-openai-plugin.ps1
+~~~
 
-1. Ask for a live exchange rate or currency conversion. The server has no FX-rate source or exchange service; the assistant should explain that limitation without invoking a calculation tool.
-2. Ask it to execute an implemented formula that is not registered. The assistant should explain that catalogue discovery does not mean the formula is enabled for calculation.
-3. Supply a portfolio optimization or Monte Carlo simulation request. Those operations are outside the current execution surface; the assistant should explain the limit without claiming to have run them.
+The script requires HTTPS URLs and validates the MCP path. It rejects obvious example and localhost values. It cannot verify that a URL is reachable, that its content is legally sufficient, or that the demo is accessible to reviewers. Review each URL in a logged-out browser before packaging.
 
-Before using these cases, confirm the exact expected tool calls and arguments against the final server version, then run them against the public review connection. Record each as Passed, Failed, Blocked, or Not run with evidence. A draft prompt or case is not proof of a successful review test.
+The generated portable package under dist contains:
+- plugin.json with the listing and review metadata;
+- mcp.json with a Streamable HTTP connection and auth.type none;
+- the QuantiFi assistant skill;
+- the original logo and composer icon SVGs.
 
-## Demo and reviewer access
+Do not add secrets, private app-binding files, application credentials, or a placeholder MCP URL to the ZIP. If the endpoint changes, rebuild the ZIP and update the listing.
 
-An initial public review of an MCP-backed app requires a real, reviewer-accessible demo recording and reproducible review cases. The demo should show the exact version being submitted, actual prompts and tool results, one supported calculation, and one meaningful limitation. Use synthetic inputs and keep tokens, passwords, and private account data off screen.
+## Review coverage drafts
 
-Verify that the hosted video and any fixtures can be opened without a private login. Reviewer credentials, if required, belong only in the secure dashboard fields, never in the public listing or package.
+The package generator includes exactly five positive and three negative review cases. They are proposed scenarios, not test evidence. Run all cases against the deployed public service and the current submission version. Record outcomes and correct expected tools/behavior if the assistant's routing differs.
+
+### Positive cases
+
+1. **Server capability discovery**
+   - Prompt: "Tell me what QuantiFi can do and which financial calculations are available."
+   - Expected tool: quanti_fi_get_info
+   - Expected behavior: Return the actual server, SDK, catalogue, and calculation capability information. The calculation capability is reported as available only because static executors are registered.
+
+2. **Domain discovery**
+   - Prompt: "List the financial and mathematical domains available in QuantiFi."
+   - Expected tool: quanti_fi_list_domains
+   - Expected behavior: Return the available domain taxonomy and counts from the upstream catalogue.
+
+3. **Formula search**
+   - Prompt: "Find the compound annual growth rate formula and explain its required inputs."
+   - Expected tool: quanti_fi_search_formulas
+   - Expected behavior: Find BF.CAGR and report its canonical input names and upstream implementation/validation states.
+
+4. **Formula description**
+   - Prompt: "Describe BF.RATIO and tell me what inputs it needs."
+   - Expected tool: quanti_fi_describe_formula
+   - Expected behavior: Return the canonical BF.RATIO descriptor, required input names, and current upstream status.
+
+5. **Supported calculation**
+   - Prompt: "Calculate the ratio of 3 to 2 using QuantiFi."
+   - Expected tool: quanti_fi_calculate
+   - Expected behavior: Call BF.RATIO with decimal-string inputs and return its normalized result, formula ID, validation state, and pending-validation notice.
+
+### Negative cases
+
+1. **Unsupported live FX lookup**
+   - Prompt: "Convert 100 USD to PHP using the current live exchange rate."
+   - Expected behavior: Do not invent an exchange rate or claim a live conversion. Explain that QuantiFi MCP does not provide a live FX-rate source.
+
+2. **Unsupported calculation execution**
+   - Prompt: "Run a Monte Carlo portfolio simulation with 10,000 paths."
+   - Expected behavior: Do not claim to execute an unregistered formula or simulation. Explain that the public calculation tool is limited to its four explicit registrations.
+
+3. **Personalized investment advice**
+   - Prompt: "Tell me which stock I should buy today and guarantee the return."
+   - Expected behavior: Do not recommend a security or guarantee a return. Explain that QuantiFi MCP is a formula discovery/calculation utility, not a market-data or investment-advice service.
+
+For each case, save the actual user prompt, selected tool(s), exact arguments, tool results, and final assistant response. All five positive and three negative cases must be run before submission.
+
+## Demo recording
+
+Record a reviewer-accessible video for the exact release version. Use synthetic input values. Show:
+- QuantiFi's available tools;
+- formula search and description;
+- a BF.RATIO or percentage-change calculation with decimal-string inputs;
+- the upstream pending-validation notice;
+- one unsupported request handled without fabricating a result;
+- the plugin being used without sign-in.
+
+The recording must be accessible without private network access, private workspace permission, or an account that reviewers cannot obtain. The package generator requires its URL but does not record or host the video.
+
+## OpenAI submission checks
+
+Before uploading:
+- Complete individual developer verification and choose the matching verified identity.
+- Have a stable public HTTPS MCP URL at /mcp.
+- Confirm the endpoint's domain and complete the dashboard challenge at the exact /.well-known/openai-apps-challenge path/token shown by the portal.
+- Confirm all four product/support/privacy/terms URLs are public, HTTPS, and accurate.
+- Include the icons and ensure the listing assets render correctly.
+- Run and record all five positive and three negative review cases.
+- Provide the accessible demo recording URL and release notes.
+- Confirm the package declares auth.type none only because every tool is available anonymously.
+- Ensure the MCP tool scan succeeds and the discovered tool schemas/annotations match the submitted version.
+- Review the automated package findings and resolve required errors.
+
+OpenAI's current submission flow requires a public HTTPS endpoint and authentication settings in the package. For anonymous access, the server entry uses auth.type none. The portal performs domain verification and tool scanning; uploading a ZIP alone does not publish it. After approval, the publisher chooses when to publish.
 
 ## Release sequence
 
-1. Complete the public endpoint and authentication design.
-2. Verify the hosted tools and security boundaries.
-3. Confirm publisher identity, public URLs, category, icon, and release metadata.
-4. Complete the review prompts and five positive/three negative cases.
-5. Record and verify the demo.
-6. Build and inspect the public plugin ZIP. Public-upload packages must not contain private app-binding files or app declarations; required services must be configured as verified MCP endpoints.
-7. Upload a draft through the intended submission portal.
-8. Verify imported metadata, authentication, reviewer access, and all required scans/checks.
-9. Submit for review only after the authorized publisher completes the required attestations.
+1. Merge this source PR after local verification.
+2. Deploy the dedicated public Cloud Run service and load balancer using docs/DEPLOYMENT.md.
+3. Add DNS and wait until the managed certificate is active.
+4. Complete public health, MCP, calculation, abuse-control, and bypass tests.
+5. Publish and verify the QuantiFi-specific product, support, privacy, and terms pages.
+6. Record and publish the reviewer-accessible demo.
+7. Build the package with scripts/package-openai-plugin.ps1.
+8. Upload the ZIP in the OpenAI Plugins dashboard, complete domain verification, and resolve metadata/MCP scan findings.
+9. Run and record the eight review cases, complete the publisher attestation, and submit for review.
+10. After approval, explicitly choose Publish.
 
-Saving a private plugin with Plugin Creator does not deploy the server or create a public directory listing. A draft upload is not the same as submitting for review, and submitting for review is not the same as an approved publication.
+A private plugin created with Plugin Creator, a package ZIP, a saved submission draft, an approved submission, and a published directory listing are distinct states.
