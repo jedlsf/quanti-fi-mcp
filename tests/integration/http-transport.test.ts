@@ -82,6 +82,23 @@ describe("stateless HTTP transport", () => {
     expect(JSON.parse(response.body) as unknown).toEqual({ status: "ok", service: "quanti-fi" });
   });
 
+  it("accepts exact configured Host and Origin values at the Streamable HTTP transport", async () => {
+    const { url, port } = await startServer();
+    const response = await sendRequest(`${url}/mcp`, {
+      method: "POST",
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        origin: `http://127.0.0.1:${port}`,
+      },
+      body: "{}",
+    });
+
+    // The deliberately malformed JSON-RPC payload should reach MCP validation
+    // and return a protocol error, not be rejected by either Host/Origin guard.
+    expect(response.statusCode).toBe(400);
+  });
+
   it("rejects requests outside the configured MCP route", async () => {
     const { url } = await startServer();
     const response = await sendRequest(`${url}/not-mcp`);
