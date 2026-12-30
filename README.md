@@ -17,7 +17,7 @@ This release phase provides four read-only tools:
 | `quanti_fi_search_formulas` | Search implemented formula metadata by query and optional domain. |
 | `quanti_fi_describe_formula` | Retrieve the canonical descriptor for one implemented formula ID. |
 
-**Calculation execution is not available yet.** The tools discover and describe formula contracts; they do not invoke financial or mathematical calculations. A future phase will add an explicit, statically typed executor registry and precision-safe adapters. No formula is dynamically invoked from catalogue metadata.
+**Calculation execution is not available yet.** The four MCP tools still discover and describe formula contracts only. Phase 4 adds internal, bounded Decimal, MajikMoney, BigInt, date, unit, quantity, and JSON serialization adapters plus an empty-by-default static executor registry. No formula is registered, and no formula is invoked from catalogue metadata.
 
 ## Product principles
 
@@ -25,13 +25,13 @@ This release phase provides four read-only tools:
 - **Discover before execution.** Clients can inspect stable IDs, input/output types, and assumptions.
 - **Fail closed.** This release accepts catalogue schema `1.0.0`; unknown schema versions prevent startup.
 - **Honest coverage.** Implemented and validated statuses remain separate. Non-implemented formulas are not exposed by the discovery tools.
-- **Precision is correctness.** Future calculation adapters must preserve Decimal, MajikMoney, and BigInt representations.
+- **Precision is correctness.** Phase 4 adapters preserve Decimal, MajikMoney, and BigInt wire values without routing financial amounts through JavaScript number.
 - **Bound every boundary.** HTTP payload size, request timeout, origin/host validation, and rate limits are enforced.
 - **Stateless by default.** No calculation inputs or outputs are persisted.
 
 ## Technology
 
-TypeScript ESM, strict compiler settings, official MCP TypeScript SDK v2, Streamable HTTP, local stdio, Zod 4, Vitest, and the published `@thezelijah/quanti-fi@0.2.0` package. The QuantiFi Commander CLI is a separate developer interface; the MCP server calls the SDK's public catalogue API directly and does not spawn CLI processes.
+TypeScript ESM, strict compiler settings, official MCP TypeScript SDK v2, Streamable HTTP, local stdio, Zod 4, Vitest, the published `@thezelijah/quanti-fi@0.2.0` package, and `@thezelijah/majik-money@2.2.0`. The QuantiFi Commander CLI is a separate developer interface; the MCP server calls the SDK's public catalogue API directly and does not spawn CLI processes.
 
 ## Run locally
 
@@ -99,7 +99,7 @@ QuantiFi catalogue adapter
 @thezelijah/quanti-fi/catalog (schema 1.0.0)
 ```
 
-The SDK adapter is the only runtime import boundary for QuantiFi. The Commander CLI remains independent.
+The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money adapter is the only runtime import boundary for MajikMoney. The Commander CLI remains independent. The typed executor registry is not connected to MCP tools in this phase.
 
 ## Documentation
 
