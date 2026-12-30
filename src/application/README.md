@@ -1,5 +1,8 @@
 # Application Layer
 
-Owns use cases for formula discovery, description, calculation and service information. It must not depend on HTTP request/response types or MCP transport classes.
+Owns transport-neutral QuantiFi discovery use cases.
 
-Planned modules: catalog for search/describe workflows backed by upstream metadata; services for calculation and server information use cases.
+- `catalog/catalog-port.ts` defines the typed metadata boundary consumed by application services.
+- `catalog/catalog-service.ts` enforces the supported upstream schema and implements info, domain listing, search, and exact formula description.
+
+The application layer does not import MCP SDK types or QuantiFi packages. It does not execute formulas.

@@ -1,12 +1,12 @@
 # Documentation Index
 
 ## Architecture
-- architecture/OVERVIEW.md — boundaries, request flow and responsibilities.
+- architecture/OVERVIEW.md — responsibilities, discovery request flow and future execution boundary.
 - architecture/REPOSITORY_STRUCTURE.md — exact folder tree and ownership.
-- architecture/FORMULA_CATALOG_INTEGRATION.md — upstream metadata and executor boundary.
-- architecture/MCP_TOOL_CONTRACTS.md — planned tool schemas and behavior.
-- architecture/SECURITY_MODEL.md — public endpoint threat model and controls.
-- architecture/TESTING_STRATEGY.md — Vitest layers and verification.
+- architecture/FORMULA_CATALOG_INTEGRATION.md — QuantiFi 0.2.0 catalogue schema and discovery policy.
+- architecture/MCP_TOOL_CONTRACTS.md — registered discovery tools and future calculation boundary.
+- architecture/SECURITY_MODEL.md — endpoint threat model, Host/Origin and request controls.
+- architecture/TESTING_STRATEGY.md — Vitest layers, upstream contract tests and security verification.
 - architecture/DEPLOYMENT.md — local and Cloud Run deployment target.
 
 ## Architecture decisions
@@ -17,5 +17,7 @@
 ## Project plan
 - superpowers/specs/2026-12-30-quanti-fi-mcp-design.md
 - superpowers/plans/2026-12-30-quanti-fi-mcp-architecture.md
+- superpowers/specs/2026-12-30-mcp-sdk-catalogue-discovery-design.md
+- superpowers/plans/2026-12-30-mcp-sdk-catalogue-discovery.md
 
 See root README.md, API_REFERENCE.md, AGENTS.md, MASTERPLAN.md and ROADMAP.md.

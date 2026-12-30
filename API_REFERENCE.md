@@ -2,96 +2,133 @@
 
 ## Status
 
-This document defines the planned public MCP tool contract. The scaffold PR does not register these tools yet. A tool is supported only after its handler, schema, implementation, contract tests and documentation have been merged.
+This reference describes the implemented discovery surface for this phase. The server exposes formula metadata only. It does not execute calculations.
 
 ## Server identity
 
-- MCP name: quanti-fi
-- Display name: QuantiFi
-- Purpose: Financial intelligence and mathematical computation powered by the QuantiFi SDK.
+- MCP name: `quanti-fi`
+- Display name: `QuantiFi`
+- Purpose: Financial and mathematical formula discovery powered by the QuantiFi SDK.
+- QuantiFi package: `@thezelijah/quanti-fi@0.2.0`
+- Required catalogue schema: `1.0.0`
 - Remote transport: MCP Streamable HTTP.
-- Default endpoint path: /mcp.
+- Default MCP endpoint: `/mcp`
+- Health endpoint: `GET /healthz`
+- Local transport: stdio.
 
-## Planned tools
+## Supported tools
 
 | Tool | Status | Purpose |
 |---|---|---|
-| quanti_fi_get_info | Planned | Return integration and SDK compatibility information. |
-| quanti_fi_list_domains | Planned | List supported financial domains and mathematical foundations. |
-| quanti_fi_search_formulas | Planned | Search upstream formula metadata. |
-| quanti_fi_describe_formula | Planned | Return a formula's canonical contract. |
-| quanti_fi_calculate | Planned | Invoke one allowlisted QuantiFi formula. |
+| `quanti_fi_get_info` | Implemented | Return server, SDK, catalogue, and discovery information. |
+| `quanti_fi_list_domains` | Implemented | List domain taxonomy and counts for implemented formulas. |
+| `quanti_fi_search_formulas` | Implemented | Search implemented formula metadata. |
+| `quanti_fi_describe_formula` | Implemented | Retrieve one implemented formula descriptor by exact ID. |
 
-## quanti_fi_get_info
+No calculation tool is registered in this phase.
 
-Input: empty object.
+## `quanti_fi_get_info`
 
-Output fields: server name and version, exact QuantiFi package version, catalogue contract version, and supported capability identifiers.
+**Input:** Empty object.
 
-## quanti_fi_list_domains
+**Output:**
+
+| Field | Meaning |
+|---|---|
+| `name` | Stable MCP server name (`quanti-fi`). |
+| `displayName` | Human-readable product name. |
+| `serverVersion` | MCP service version. |
+| `sdkPackage` | Upstream package name. |
+| `sdkVersion` | Exact QuantiFi SDK version pinned by this service. |
+| `catalogueSchemaVersion` | Upstream formula catalogue schema version. |
+| `discoverableFormulaCount` | Number of formula descriptors marked implemented. |
+| `discoverableOperationCount` | Number of public operation references associated with implemented formulas. |
+| `capabilities` | Supported capability identifiers. |
+| `calculationExecutionAvailable` | Always `false` for this phase. |
+
+The tool does not include planned, in-progress, or deferred catalogue entries in its counts.
+
+## `quanti_fi_list_domains`
 
 Optional inputs:
-- includeFoundations: boolean, default true.
-- includeTaxCapability: boolean, default true.
 
-Output is derived from upstream metadata and identifies domain ID, category, display name, summary, and executable formula count. Planned and deferred formulas are excluded from executable counts.
+- `includeFoundations`: boolean, default `true`. Includes mathematical and shared-foundation domains.
+- `includeTaxCapability`: boolean, default `true`. Includes the cross-cutting Tax capability.
 
-## quanti_fi_search_formulas
+Each returned domain contains:
 
-Inputs:
-- query: required, trimmed, non-empty string, maximum 200 characters.
-- domain: optional exact domain identifier.
-- executableOnly: optional boolean, default true.
+- `id`, `name`, `category`, and `summary` from QuantiFi's domain taxonomy.
+- `importPath`, when supplied by the upstream taxonomy.
+- `discoverableFormulaCount`: count of implemented formula descriptors in the domain.
+- `validatedFormulaCount`: count independently marked validated upstream.
 
-Output items include stable ID, name, summary, domain, implementation and validation status, and concise required-input metadata.
+Non-implemented formula counts are not exposed by this tool.
 
-## quanti_fi_describe_formula
-
-Input: exact formulaId string, maximum 128 characters.
-
-Output includes canonical descriptor, input and output field definitions, constraints, units, currency semantics, assumptions, conventions, public SDK method reference, and implementation/validation status.
-
-Missing metadata must not be synthesized or guessed.
-
-## quanti_fi_calculate
+## `quanti_fi_search_formulas`
 
 Inputs:
-- formulaId: required exact stable ID.
-- inputs: required JSON object matching the descriptor's declared fields and semantic types.
 
-Output includes formula ID, QuantiFi version, normalized inputs, structured result, units or currency, assumptions, conventions, status and warnings.
+- `query`: required, trimmed, non-empty string, maximum 200 characters.
+- `domainId`: optional exact domain identifier, maximum 64 characters.
 
-Execution rules:
-- Only formula IDs in the static executor registry can run.
-- Only upstream statuses approved by release policy are executable.
-- The server calls documented public QuantiFi methods.
-- No expression evaluation, arbitrary property access or dynamic imports.
-- Decimal values remain decimal strings.
-- Monetary values are reconstructed using MajikMoney.
-- BigInt values remain base-10 integer strings.
-- No exchange rate, tax regime or professional policy is inferred.
+Only descriptors with upstream `implementationStatus: "implemented"` are returned. The search covers upstream formula IDs, names, descriptions, domain names, source IDs, and public API member references as provided by QuantiFi.
+
+Each result is the canonical upstream formula descriptor, including:
+
+- Stable formula ID and domain.
+- Name, description, and source register IDs.
+- Implementation and independent validation status.
+- MCP compatibility classification and operation mapping.
+- Public API references and method parameter/return wire metadata.
+- Upstream catalogue source location.
+
+The descriptor is metadata. It is not an executable function reference.
+
+## `quanti_fi_describe_formula`
+
+Input:
+
+- `formulaId`: exact stable formula ID, trimmed, maximum 128 characters.
+
+Returns the canonical descriptor only when the formula exists and its implementation status is `implemented`.
+
+Errors:
+
+- `INVALID_ARGUMENT`: invalid formula ID.
+- `FORMULA_NOT_FOUND`: ID is not present in the catalogue.
+- `FORMULA_NOT_IMPLEMENTED`: descriptor exists but its implementation status is not executable under the discovery policy.
+
+A formula with `validationStatus: "pending"` may still be discoverable when implemented. Validation status is returned exactly as upstream metadata; it is not changed or inferred.
+
+## Catalogue compatibility
+
+The installed package must expose `FORMULA_CATALOG_SCHEMA_VERSION = "1.0.0"`. A different schema version fails server initialization with `CATALOG_SCHEMA_INCOMPATIBLE`. Review any schema change and update the adapter/contract tests before accepting a new version.
 
 ## Error contract
 
 | Code | Meaning |
 |---|---|
-| INVALID_ARGUMENT | Input violates the declared contract. |
-| FORMULA_NOT_FOUND | Formula ID is absent from the catalogue. |
-| FORMULA_NOT_IMPLEMENTED | Formula is not executable. |
-| FORMULA_NOT_VALIDATED | Formula is implemented but blocked by release policy. |
-| RESOURCE_LIMIT_EXCEEDED | A request or computational budget was exceeded. |
-| DEPENDENCY_ERROR | Upstream SDK or adapter failure. |
-| INTERNAL_ERROR | Unexpected service error; details are withheld. |
+| `INVALID_ARGUMENT` | Input violates the declared contract. |
+| `CATALOG_SCHEMA_INCOMPATIBLE` | The upstream catalogue schema is not supported by this release. |
+| `FORMULA_NOT_FOUND` | Formula ID is absent from the catalogue. |
+| `FORMULA_NOT_IMPLEMENTED` | Formula exists but is not marked implemented. |
+| `RESOURCE_LIMIT_EXCEEDED` | A configured request/resource budget was exceeded. |
+| `DEPENDENCY_ERROR` | An upstream SDK or adapter operation failed. |
+| `INTERNAL_ERROR` | Unexpected service error; internal details are withheld. |
 
-Public errors never contain stack traces, environment values, secrets or full calculation inputs.
+Public errors never include stack traces, environment values, secrets, headers, or full calculation inputs.
 
-## Numeric wire values
+## HTTP behavior
 
-- Decimal: string.
-- Money: object containing amount as a decimal string and an explicit currency code.
-- BigInt: base-10 integer string.
-- Date-only: YYYY-MM-DD.
-- Unit quantity: object containing decimal value string and unit identifier.
-- Vector and matrix: bounded arrays of decimal strings.
+- `POST /mcp`: Streamable HTTP request handling.
+- `GET /mcp`: Streamable HTTP GET handling where supported by the MCP protocol.
+- `DELETE /mcp`: Streamable HTTP session handling; this server uses sessionless transports.
+- `GET /healthz`: JSON liveness response `{"status":"ok","service":"quanti-fi"}`.
+- Unknown routes return `404`.
+- Request bodies above `MAX_REQUEST_BYTES` return `413`; malformed JSON returns `400`.
+- Invalid Host or Origin headers are rejected with `403`; requests without an Origin header are permitted.
+- Rate-limited peers receive `429`.
 
-JSON numbers are allowed only where the upstream contract explicitly declares a safe integer or bounded non-financial numeric value.
+## Explicitly unavailable
+
+Calculation execution, formula-specific argument validation, Decimal/MajikMoney/BigInt hydration, typed executor dispatch, and calculation parity guarantees are future work. Clients must not infer that a formula is callable from its public API reference or catalogue metadata.

@@ -1,7 +1,7 @@
-# QuantiFi Adapter
+# QuantiFi SDK Adapter
 
-The only integration boundary allowed to import documented public exports from @thezelijah/quanti-fi.
+The only runtime import boundary for `@thezelijah/quanti-fi`.
 
-Responsibilities include reading upstream catalogue metadata, verifying package compatibility, exposing typed calls to public SDK APIs and mapping errors without leaking diagnostics.
+The adapter consumes the public `@thezelijah/quanti-fi/catalog` subpath from SDK version `0.2.0`. It exposes the immutable formula catalogue, domain taxonomy, exact descriptor lookup, and search through an application-owned port. It does not transform formula definitions or maintain a local catalogue.
 
-Never import QuantiFi internal source or dist paths. Never duplicate formula implementations.
+The application and server layers must not import QuantiFi directly. Do not import package-internal `src` or `dist` paths, scrape documentation at runtime, spawn the Commander CLI, or use catalogue method references for dynamic dispatch.
