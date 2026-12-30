@@ -81,6 +81,13 @@ describe("QuantiFi value adapters", () => {
     expect(() => deserializeUnitDefinition({ ...wire, isAffine: false })).toThrow();
   });
 
+  it("rejects hidden dimension properties", () => {
+    const wire = serializeUnitDefinition(SI_UNITS.celsius);
+    const dimension = { ...wire.dimension };
+    Object.defineProperty(dimension, "length", { value: 1 });
+    expect(() => deserializeUnitDefinition({ ...wire, dimension })).toThrow();
+  });
+
   it("uses the QuantiFi Decimal constructor for rehydrated values", () => {
     const restored = deserializeQuantiFiDecimal("1.25");
     expect(QuantiFiDecimal.isDecimal(restored)).toBe(true);
