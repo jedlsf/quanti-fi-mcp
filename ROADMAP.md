@@ -7,7 +7,7 @@
 | 2 | MCP server factory and Streamable HTTP / stdio transports | Complete — merged PR #2 |
 | 3 | Catalogue adapter, compatibility checks and discovery | Complete — merged PR #2 |
 | 4 | Precision-safe adapters and explicit executor registry foundation | Implementation merged — verification pending |
-| 5 | Calculation tool and typed execution | Implemented on feature branch — verification pending |
+| 5 | Calculation tool and typed execution | Open PR #4 — verification pending |
 | 6 | Security hardening, resource isolation and adversarial coverage | Planned |
 | 7 | Protocol-level end-to-end tests and developer documentation | Planned |
 | 8 | Cloud Run container and staging deployment | Planned |
