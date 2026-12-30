@@ -128,16 +128,21 @@ export function deserializeDateOnly(value: unknown): DateOnly {
  * @throws QuantiFiMcpError When the date is invalid or outside the supported year range.
  */
 export function serializeIsoDateTime(value: Date): string {
-  if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+  if (Object.getPrototypeOf(value) !== Date.prototype) {
+    throw invalidArgument("Date-time value must be a standard Date instance.");
+  }
+
+  const timestamp = Date.prototype.getTime.call(value);
+  if (!Number.isFinite(timestamp)) {
     throw invalidArgument("Date-time value must be a valid Date instance.");
   }
 
-  const year = value.getUTCFullYear();
+  const year = Date.prototype.getUTCFullYear.call(value);
   if (year < 1 || year > 9999) {
     throw invalidArgument("Date-time year must be between 0001 and 9999.");
   }
 
-  return value.toISOString();
+  return Date.prototype.toISOString.call(value);
 }
 
 /**
@@ -227,6 +232,7 @@ export function serializeUnitDefinition(value: UnitDefinition): UnitDefinitionWi
     value.id.trim().length === 0 ||
     typeof value.symbol !== "string" ||
     value.symbol.trim().length === 0 ||
+    !value.scaleToBase.gt(0) ||
     typeof value.isAffine !== "boolean" ||
     value.isAffine !== derivedAffine
   ) {
@@ -254,14 +260,7 @@ export function deserializeUnitDefinition(value: unknown): UnitDefinition {
     throw invalidArgument("Unit wire value must be a plain object.");
   }
 
-  if (
-    !hasExactKeys(value, ["id", "symbol", "dimension", "scaleToBase", "offsetToBase", "isAffine"]) ||
-    typeof value.id !== "string" ||
-    typeof value.symbol !== "string" ||
-    typeof value.scaleToBase !== "string" ||
-    typeof value.offsetToBase !== "string" ||
-    typeof value.isAffine !== "boolean"
-  ) {
+  if (!hasExactKeys(value, ["id", "symbol", "dimension", "scaleToBase", "offsetToBase", "isAffine"])) {
     throw invalidArgument("Unit wire value has an invalid shape.");
   }
 
@@ -328,11 +327,7 @@ export function serializeQuantity(value: Quantity): QuantityWireValue {
  * @throws QuantiFiMcpError When the quantity shape or unit is invalid.
  */
 export function deserializeQuantity(value: unknown): Quantity {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, ["value", "unit"]) ||
-    typeof value.value !== "string"
-  ) {
+  if (!isPlainRecord(value) || !hasExactKeys(value, ["value", "unit"])) {
     throw invalidArgument("Quantity wire value has an invalid shape.");
   }
 
