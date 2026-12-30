@@ -227,7 +227,8 @@ function parseWorkerResponse(value: unknown): WorkerResponse | undefined {
 
 function workerError(code: string): QuantiFiMcpError {
   const safeCode = safeWorkerErrorCodes.has(code) ? code : "DEPENDENCY_ERROR";
-  const message = safeWorkerErrorMessages[safeCode] ?? safeWorkerErrorMessages.DEPENDENCY_ERROR;
+  const message = safeWorkerErrorMessages[safeCode]
+    ?? "The isolated QuantiFi calculation could not be completed.";
   return new QuantiFiMcpError({
     code: safeCode as QuantiFiMcpErrorCode,
     message,

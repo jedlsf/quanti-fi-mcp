@@ -108,6 +108,6 @@ function sendResponse(response: WorkerResponse): void {
   }
 
   process.send(response, () => {
-    if (process.connected) process.disconnect();
+    if (process.connected) process.disconnect?.();
   });
 }
