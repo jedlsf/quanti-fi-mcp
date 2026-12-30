@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import {
+  createFormulaExecutorRegistry,
+  createRegisteredFormulaExecutor,
+} from "../../../src/registry/executor-registry.js";
+
+describe("static formula executor registry", () => {
+  it("looks up only explicitly registered formula IDs", async () => {
+    const executor = createRegisteredFormulaExecutor({
+      formulaId: "BF.CAGR",
+      parseInput: (value: unknown): { readonly value: string } => {
+        if (typeof value !== "object" || value === null || !("value" in value)
+          || typeof value.value !== "string") {
+          throw new Error("Invalid test input.");
+        }
+        return { value: value.value };
+      },
+      execute: (input: { readonly value: string }) => input.value.toUpperCase(),
+    });
+    const registry = createFormulaExecutorRegistry([executor]);
+
+    expect(registry.get("BF.CAGR")).toBe(executor);
+    expect(registry.has("BF.CAGR")).toBe(true);
+    expect(registry.get("BF.UNKNOWN")).toBeUndefined();
+    expect(registry.listFormulaIds()).toEqual(["BF.CAGR"]);
+    await expect(registry.get("BF.CAGR")?.execute({ value: "ready" })).resolves.toBe("READY");
+  });
+
+  it("starts empty and does not infer executors from formula descriptors", () => {
+    const registry = createFormulaExecutorRegistry([]);
+    expect(registry.listFormulaIds()).toEqual([]);
+    expect(registry.has("BF.CAGR")).toBe(false);
+  });
+
+  it("rejects duplicate formula IDs", () => {
+    const create = () => createRegisteredFormulaExecutor({
+      formulaId: "BF.CAGR",
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    });
+    expect(() => createFormulaExecutorRegistry([create(), create()])).toThrow();
+  });
+
+  it("rejects blank and oversized formula IDs", () => {
+    expect(() => createRegisteredFormulaExecutor({
+      formulaId: " ",
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    })).toThrow();
+    expect(() => createRegisteredFormulaExecutor({
+      formulaId: "A".repeat(129),
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    })).toThrow();
+  });
+});
