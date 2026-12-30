@@ -12,6 +12,7 @@ describe("parseConfig", () => {
       endpointPath: "/mcp",
       allowedHosts: ["localhost:8080", "127.0.0.1:8080"],
       allowedOrigins: ["http://localhost:8080", "http://127.0.0.1:8080"],
+      clientIpHeader: null,
       maxRequestBytes: 65_536,
       requestTimeoutMs: 30_000,
       rateLimitWindowMs: 60_000,
@@ -29,6 +30,7 @@ describe("parseConfig", () => {
       MCP_ENDPOINT_PATH: "/finance/mcp",
       MCP_ALLOWED_HOSTS: "mcp.example.com,api.example.com:443",
       MCP_ALLOWED_ORIGINS: "https://client.example.com,https://app.example.com:8443",
+      MCP_CLIENT_IP_HEADER: "X-QuantiFi-Client-IP",
       MAX_REQUEST_BYTES: "131072",
       REQUEST_TIMEOUT_MS: "45000",
       RATE_LIMIT_WINDOW_MS: "30000",
@@ -42,6 +44,7 @@ describe("parseConfig", () => {
       endpointPath: "/finance/mcp",
       allowedHosts: ["mcp.example.com", "api.example.com:443"],
       allowedOrigins: ["https://client.example.com", "https://app.example.com:8443"],
+      clientIpHeader: "x-quantifi-client-ip",
       maxRequestBytes: 131_072,
       requestTimeoutMs: 45_000,
       rateLimitWindowMs: 30_000,
@@ -54,6 +57,7 @@ describe("parseConfig", () => {
     const config = parseConfig({ PORT: "9091" });
     expect(config.allowedHosts).toEqual(["localhost:9091", "127.0.0.1:9091"]);
     expect(config.allowedOrigins).toEqual(["http://localhost:9091", "http://127.0.0.1:9091"]);
+    expect(config.clientIpHeader).toBeNull();
   });
 
   it("rejects a port outside the TCP range", () => {
@@ -63,6 +67,12 @@ describe("parseConfig", () => {
   it("rejects malformed endpoint paths", () => {
     expect(() => parseConfig({ MCP_ENDPOINT_PATH: "/mcp?debug=true" })).toThrow(ZodError);
     expect(() => parseConfig({ MCP_ENDPOINT_PATH: "mcp" })).toThrow(ZodError);
+  });
+
+  it("rejects malformed trusted client IP header names", () => {
+    expect(() => parseConfig({ MCP_CLIENT_IP_HEADER: "X-Forwarded-For" })).toThrow(ZodError);
+    expect(() => parseConfig({ MCP_CLIENT_IP_HEADER: "X-Forwarded-For,Host" })).toThrow(ZodError);
+    expect(() => parseConfig({ MCP_CLIENT_IP_HEADER: "x-client-ip:spoof" })).toThrow(ZodError);
   });
 
   it("rejects malformed Host and Origin allowlist values", () => {

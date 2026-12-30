@@ -1,16 +1,19 @@
 # Deployment Guide
 
-## Deployment state
+## Deployment environments
 
-The repository contains a Dockerfile, a Cloud Run service template, a Windows PowerShell deployment script, and a protocol/calculation smoke test.
+QuantiFi MCP has two separate Cloud Run paths:
 
-**These files do not mean that a Cloud Run service has been deployed.** The checked-in workflow is for private staging and keeps IAM authentication enabled. It does not grant unauthenticated access.
+| Environment | Service | Access model | Purpose |
+|---|---|---|---|
+| Private staging | quanti-fi-mcp-staging | Cloud Run IAM required | Operator testing with Google identity tokens |
+| Public plugin | quanti-fi-mcp-public | Anonymous through HTTPS load balancer only | Public ChatGPT/Codex MCP endpoint |
 
-A public plugin deployment needs a separate authentication and abuse-control decision. See [Plugin Release](PLUGIN_RELEASE.md).
+Do not convert the private staging service into the public service. The public path is separately provisioned and applies edge controls before requests reach the MCP process.
 
-## Local HTTP server
+## Local HTTP server and Docker
 
-Build and run from the repository root:
+Build and run locally:
 
 ~~~powershell
 npm ci
@@ -19,27 +22,13 @@ npm run build
 npm start
 ~~~
 
-The default address is `http://127.0.0.1:8080`. The MCP endpoint is `/mcp`; probes are `/healthz` and `/readyz`.
+The local MCP endpoint is http://127.0.0.1:8080/mcp. Check the probes at /healthz and /readyz.
 
-For local HTTP connections, the default Host and Origin allowlists are derived from `PORT`. For other host values, configure the exact allowlists.
-
-## Local Docker validation
-
-Build the image:
+Build and smoke-test the container:
 
 ~~~powershell
 docker build --platform linux/amd64 --build-arg NODE_IMAGE=node:24-alpine -t quanti-fi-mcp:local .
-~~~
-
-Start it:
-
-~~~powershell
 docker run --rm -d --name quanti-fi-mcp-local -p 8080:8080 -e HOST=0.0.0.0 -e MCP_ALLOWED_HOSTS=127.0.0.1:8080 quanti-fi-mcp:local
-~~~
-
-Check probes and run the smoke test:
-
-~~~powershell
 Invoke-RestMethod http://127.0.0.1:8080/healthz
 Invoke-RestMethod http://127.0.0.1:8080/readyz
 $env:MCP_SMOKE_URL = "http://127.0.0.1:8080"
@@ -48,22 +37,18 @@ Remove-Item Env:MCP_SMOKE_URL
 docker stop quanti-fi-mcp-local
 ~~~
 
-The smoke test negotiates MCP initialization, lists tools, calls `quanti_fi_get_info`, and executes `BF.RATIO`. It does not authenticate to or deploy a hosted service.
+## Private Cloud Run staging
 
-## Cloud Run staging prerequisites
+The existing workflow remains unchanged and IAM-authenticated.
 
-- A Google Cloud project with billing enabled.
+Prerequisites:
+- Google Cloud project with billing enabled.
 - Cloud Run and Artifact Registry APIs enabled.
-- Docker installed and able to build `linux/amd64` images.
-- Google Cloud CLI installed and authenticated.
-- Permissions to create/push Artifact Registry images and deploy/update Cloud Run services.
-- A clean, committed Git working tree.
+- Docker, gcloud, and Node.js installed.
+- Permissions to push Artifact Registry images and deploy/update Cloud Run services.
+- Clean committed Git working tree.
 
-The service uses a dedicated runtime identity with only the permissions required by the application. Do not grant the service broad project roles for convenience.
-
-## Deploy private staging from Windows PowerShell
-
-From the repository root:
+From Windows PowerShell:
 
 ~~~powershell
 gcloud auth login
@@ -71,29 +56,154 @@ gcloud config set project <project-id>
 .\scripts\deploy-cloud-run.ps1 -ProjectId <project-id> -Region <region>
 ~~~
 
-For exact permitted browser origins:
+The script deploys with unauthenticated access disabled, obtains a Google identity token, and runs the protocol/calculation smoke test. It does not create a public endpoint.
 
-~~~powershell
-.\scripts\deploy-cloud-run.ps1 -ProjectId <project-id> -Region <region> -AllowedOrigins "https://client.example.com,https://app.example.com"
+## Public Cloud Run deployment
+
+The public deployment uses a dedicated service, global external HTTPS Application Load Balancer, Google-managed TLS certificate, Cloud Armor, and a serverless NEG.
+
+### Security topology
+
+~~~text
+Public MCP client
+      |
+      v
+Global HTTPS Application Load Balancer
+      |
+      +-- Google-managed TLS
+      +-- Cloud Armor per-source-IP throttle
+      +-- overwrites X-QuantiFi-Client-IP with the observed client IP
+      |
+      v
+Serverless NEG
+      |
+      v
+Cloud Run: quanti-fi-mcp-public
+      |
+      +-- ingress: internal-and-cloud-load-balancing
+      +-- unauthenticated invocation allowed for load-balancer traffic
+      +-- direct public run.app ingress blocked by Cloud Run ingress policy
+      +-- exact Host/Origin validation
+      +-- strict request-body and execution limits
+      +-- validated trusted-header per-process secondary limiter
 ~~~
 
-The deployment script:
+The Cloud Armor policy is the shared edge limit across Cloud Run instances. The Node application limiter is a second per-process control keyed by the dedicated header. The service trusts that header only because the public Cloud Run deployment restricts ingress to the load balancer and the load balancer overwrites the header. Do not configure MCP_CLIENT_IP_HEADER on a directly reachable service, and do not use arbitrary X-Forwarded-For values.
 
-1. Uses the current Git commit's short SHA as an image tag.
-2. Creates the Artifact Registry Docker repository if it does not exist.
-3. Builds a Linux AMD64 image and pushes it to Artifact Registry.
-4. Deploys the Cloud Run service with unauthenticated access disabled.
-5. Reads the Cloud Run hostname and updates the Host allowlist.
-6. Obtains an identity token for the service audience.
-7. Runs the MCP protocol and calculation smoke test.
+The current defaults in the public blueprint are 1,200 requests per source IP per 60 seconds at Cloud Armor and 1,200 requests per trusted client IP per 60 seconds per Node process. Tune these limits using real traffic and Cloud Armor telemetry. Shared NATs and client-provider egress pools can aggregate multiple users under one IP; do not lower the edge limit without observing legitimate client traffic.
 
-Use `-NodeImage` with a digest-pinned base image for immutable production build inputs. The default `node:24-alpine` tag is convenient for staging but is not an immutable base reference.
+### Prerequisites
 
-Use `-SkipSmokeTest` only when you intend to run the smoke test manually. A skipped test is not a verified deployment.
+- A Google Cloud project with billing enabled.
+- Cloud Run and Compute Engine APIs enabled (Terraform also enables them).
+- Docker, gcloud, Terraform 1.6+, and Node.js installed.
+- Permission to create Artifact Registry images, deploy Cloud Run, create a dedicated runtime service account, create global load-balancing resources, create Cloud Armor policies, enable APIs, and act as the runtime service account.
+- A custom domain you control, for example a dedicated MCP subdomain.
+- Access to change the domain's DNS A record.
+- A public product page, support page, privacy policy, and terms of service that accurately describe this service.
+- A reviewer-accessible demo recording before plugin submission.
 
-## Cloud Run resource profile
+Choose the real domain before deployment. Do not use the Cloud Run staging hostname as the public plugin URL.
 
-| Setting | Staging value |
+### Step 1 — Deploy the dedicated public Cloud Run service
+
+From the repository root, run:
+
+~~~powershell
+gcloud auth login
+gcloud config set project <project-id>
+.\scripts\deploy-cloud-run-public.ps1 -ProjectId <project-id> -Region <region> -Domain <mcp-domain> -NodeImage "node:24-alpine@sha256:<verified-digest>"
+~~~
+
+Optionally set browser origins explicitly:
+
+~~~powershell
+.\scripts\deploy-cloud-run-public.ps1 -ProjectId <project-id> -Region <region> -Domain <mcp-domain> -AllowedOrigins "https://<approved-origin>" -NodeImage "node:24-alpine@sha256:<verified-digest>"
+~~~
+
+The script:
+1. Requires a clean committed checkout, active gcloud account, and a digest-pinned Node base image.
+2. Enables the Artifact Registry and IAM APIs, then builds and pushes a commit-tagged container image.
+3. Creates or reuses a dedicated runtime service account and assigns no application API roles to it.
+4. Deploys a separate service named quanti-fi-mcp-public using that runtime identity.
+5. Sets Cloud Run ingress to internal-and-cloud-load-balancing.
+6. Grants unauthenticated invocation so the external load balancer can reach the service.
+7. Configures MCP_CLIENT_IP_HEADER=x-quanti-fi-client-ip and the exact public Host allowlist.
+8. Does not change or remove IAM from the private staging service.
+
+The public service is not reachable as a public MCP endpoint until the load balancer and DNS are ready. The script intentionally does not claim to run a public smoke test before the load balancer exists.
+
+### Step 2 — Configure and apply the public load balancer
+
+~~~powershell
+cd deploy/public-cloud-run
+Copy-Item terraform.tfvars.example terraform.tfvars
+~~~
+
+Edit terraform.tfvars:
+- project_id: your Google Cloud project ID.
+- region: the same region used by the public Cloud Run service.
+- domain: the exact public MCP hostname.
+- service_name: quanti-fi-mcp-public.
+
+Set browser origins separately with the `-AllowedOrigins` parameter when running the deployment script. Include only exact origins verified to be sent by supported browser clients; leave it empty when clients do not send Origin.
+
+Then:
+
+~~~powershell
+terraform init
+terraform validate
+terraform plan
+terraform apply
+~~~
+
+Terraform creates:
+- a global IPv4 address;
+- a Google-managed certificate for the domain;
+- a serverless NEG for the existing public Cloud Run service;
+- a Cloud Armor policy with a per-IP throttle;
+- a backend service with the Cloud Armor policy and overwritten X-QuantiFi-Client-IP header;
+- an HTTPS load balancer and HTTP-to-HTTPS redirect.
+
+The output mcp_url is the endpoint to use after DNS and the certificate are ready. The output load_balancer_ip is the address for the DNS A record.
+
+### Step 3 — Set DNS and wait for TLS readiness
+
+Create or update the DNS A record for the chosen domain to the Terraform output load_balancer_ip. Do not create a conflicting record.
+
+The Google-managed certificate remains pending until public DNS points at the load balancer and certificate provisioning succeeds. Check the certificate status in Google Cloud before publishing the URL.
+
+The Cloud Run service uses the incoming Host header preserved by the load balancer. Its MCP_ALLOWED_HOSTS value must match the configured domain.
+
+### Step 4 — Verify the public endpoint
+
+After DNS resolution and certificate status are ready:
+
+~~~powershell
+Invoke-RestMethod https://<mcp-domain>/healthz
+Invoke-RestMethod https://<mcp-domain>/readyz
+$env:MCP_SMOKE_URL = "https://<mcp-domain>"
+node scripts/mcp-smoke-test.mjs
+Remove-Item Env:MCP_SMOKE_URL
+~~~
+
+The smoke test checks MCP initialization, tool discovery, server information, and a BF.RATIO calculation. It does not replace review cases or security testing.
+
+Verify separately that:
+- an HTTPS request to /mcp completes MCP initialization;
+- all five expected tools are discovered;
+- BF.RATIO succeeds with decimal-string inputs;
+- the response continues to disclose pending upstream formula validation;
+- a repeated burst from one source IP is throttled by Cloud Armor;
+- a missing/invalid trusted IP header is rejected by the application;
+- the public run.app URL is blocked by the configured Cloud Run ingress;
+- no secret, request body, financial input, or result appears in application logs.
+
+Retain evidence and the active container image digest for the release record.
+
+### Resource profile
+
+| Setting | Public baseline |
 |---|---:|
 | CPU | 1 vCPU |
 | Memory | 1 GiB |
@@ -101,78 +211,43 @@ Use `-SkipSmokeTest` only when you intend to run the smoke test manually. A skip
 | Minimum instances | 0 |
 | Maximum instances | 5 |
 | Request timeout | 60 seconds |
-| Startup probe | `GET /readyz` |
-| Liveness probe | `GET /healthz` |
-| Authentication | IAM required |
+| Cloud Armor rate limit | 1,200 per source IP per 60 seconds |
+| App rate limit | 1,200 per trusted source IP per process per 60 seconds |
+| Authentication | Anonymous through the HTTPS load balancer |
+| Cloud Run ingress | Internal and Cloud Load Balancing |
 
-The 1 GiB container limit is the outer memory boundary for the main process, child processes, native allocations, and runtime overhead. The worker's 64 MiB V8 old-space setting is not a total memory cap.
+The worker's 64 MiB V8 old-space setting is not a total process-memory limit. The Cloud Run memory limit is the outer boundary for the main process, child processes, native allocations, and runtime overhead.
 
-The checked-in template is `deploy/cloud-run/service.yaml`. Replace its project, region, image, and service-host values before applying it. The template does not grant the `allUsers` principal Cloud Run Invoker.
+### Monitoring and cost
 
-## Configuration for hosted service
+Enable and review Cloud Armor and load-balancer logs, Cloud Run request/instance metrics, container CPU and memory, 4xx/5xx rates, latency, and restarts. Configure alerts for sustained 429/5xx responses, latency, memory pressure, unexpected instance growth, and cost anomalies.
 
-- Set `HOST=0.0.0.0`.
-- Let Cloud Run provide `PORT`.
-- Set `MCP_ALLOWED_HOSTS` to the exact service hostname.
-- Set `MCP_ALLOWED_ORIGINS` only to exact approved browser origins.
-- Keep `MCP_ENDPOINT_PATH=/mcp`.
-- Use `LOG_LEVEL=info` or higher in production.
-- Do not put service credentials or identity tokens into the environment file.
-- Keep staging IAM-authenticated.
+Global load balancing, managed certificates, Cloud Armor, Cloud Run, Artifact Registry, and logging can incur Google Cloud charges. Free plugin usage does not mean that hosting is cost-free. Review current regional pricing and configure budget alerts before opening access broadly.
 
-The Node HTTP middleware checks Host and Origin hostnames. The MCP transport performs an additional exact check, including ports and Origin schemes.
+### Rollback
+
+For the public service, shift or remove load-balancer traffic first, then roll Cloud Run back to a known-good image. Keep the Cloud Armor policy attached while traffic remains public. Do not restore open Cloud Run ingress as a rollback shortcut.
+
+## Runtime configuration
+
+- Set HOST=0.0.0.0.
+- Let Cloud Run supply PORT.
+- Set MCP_ALLOWED_HOSTS to the exact public hostname.
+- Set MCP_ALLOWED_ORIGINS only to origins required by supported browser clients.
+- Set MCP_ENDPOINT_PATH=/mcp.
+- Set MCP_CLIENT_IP_HEADER=x-quanti-fi-client-ip only for the public load-balancer topology.
+- Keep request size, timeout, rate, concurrency, CPU, and memory budgets bounded.
+- Use LOG_LEVEL=info or higher in production.
+- Never put secrets, identity tokens, or API credentials into the container environment for the anonymous plugin.
+
+The Node middleware checks Host and Origin hostnames. The MCP transport performs an additional exact check, including ports and Origin schemes. Requests without an Origin header are permitted for non-browser clients.
 
 ## Health checks and shutdown
 
-- `/healthz` returns a minimal liveness response while the process can respond.
-- `/readyz` returns 200 after the listener starts and 503 when shutdown begins.
+- /healthz returns a minimal liveness response while the process can respond.
+- /readyz returns 200 after the listener starts and 503 when shutdown begins.
 - Both fixed probe paths bypass Host/Origin checks for platform health probes.
-- All MCP and ordinary application routes remain protected.
+- All MCP and ordinary application routes remain protected by Host/Origin checks.
 - On SIGTERM or SIGINT, the service withdraws readiness, stops accepting new connections, closes idle connections, drains active requests, and force-closes remaining connections after a bounded interval.
 
-Do not turn these probe paths into a dependency-status or diagnostic API.
-
-## Monitoring
-
-Review Cloud Run metrics for request count, request latency, container CPU, container memory, and instance count.
-
-Recommended alert coverage:
-
-- Repeated 5xx responses or container restarts.
-- Sustained p95 latency or timeouts.
-- Memory approaching the configured limit.
-- CPU saturation.
-- Instance count reaching the configured maximum.
-
-Structured logs include severity, request ID, method, route class, status, and duration. They deliberately omit financial values, formula IDs, request bodies, authorization values, cookies, remote addresses, and stack traces.
-
-## Rollback
-
-List revisions:
-
-~~~powershell
-gcloud run revisions list --service <service-name> --region <region> --project <project-id>
-~~~
-
-Move traffic to a known-good revision:
-
-~~~powershell
-gcloud run services update-traffic <service-name> --to-revisions <revision-name>=100 --region <region> --project <project-id>
-~~~
-
-Record the image digest, source commit, service revision, smoke-test result, and rollback target for each rollout. Keep the last known-good image available during the rollback window.
-
-## Staging acceptance
-
-A staging deployment is accepted only when:
-
-1. The image builds and starts locally.
-2. Local health/readiness probes and the full MCP smoke test pass.
-3. The deployment uses the documented CPU, memory, concurrency, timeout, instance, and probe settings.
-4. IAM authentication is confirmed to be required.
-5. The authenticated hosted MCP smoke test passes.
-6. Monitoring and structured logs are reviewed.
-7. Logs contain no request payloads, financial values, or credentials.
-8. A known-good revision and rollback command are recorded.
-
-A deployment template, successful image build, or successful deploy command alone does not prove that all staging checks passed.
+Do not turn probe paths into dependency-status or diagnostic APIs.

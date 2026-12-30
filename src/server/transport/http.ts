@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import {
   createServer,
   type IncomingMessage,
@@ -132,6 +133,28 @@ function getAllowedOriginHostnames(originValues: readonly string[]): string[] {
   return [...new Set(originValues.map((originValue) => new URL(originValue).hostname.toLowerCase()))];
 }
 
+/**
+ * Resolve the rate-limit identity from either the direct socket peer or an
+ * explicitly configured trusted proxy header. The proxy header must be
+ * overwritten by the trusted ingress layer; arbitrary X-Forwarded-For values
+ * are never parsed here.
+ *
+ * @param request Incoming HTTP request.
+ * @param config Validated server configuration.
+ * @returns A validated IP identity, or undefined when a configured proxy header is missing or invalid.
+ */
+function getRateLimitIdentity(request: IncomingMessage, config: AppConfig): string | undefined {
+  if (config.clientIpHeader === null) {
+    return request.socket.remoteAddress ?? "unknown";
+  }
+
+  const headerValue = request.headers[config.clientIpHeader];
+  if (typeof headerValue !== "string") return undefined;
+
+  const address = headerValue.trim();
+  return isIP(address) === 0 ? undefined : address.toLowerCase();
+}
+
 /** Optional dependencies for transport tests and server composition. */
 export interface HttpServerDependencies {
   /** Application-owned adapter for the published QuantiFi catalogue. */
@@ -208,7 +231,11 @@ export function createHttpServer(
         return;
       }
 
-      const identity = request.socket.remoteAddress ?? "unknown";
+      const identity = getRateLimitIdentity(request, config);
+      if (identity === undefined) {
+        writeJson(response, 400, { error: "INVALID_CLIENT_IDENTITY" }, true);
+        return;
+      }
       if (!limiter.allow(identity)) {
         response.setHeader("retry-after", String(Math.ceil(config.rateLimitWindowMs / 1_000)));
         writeJson(response, 429, { error: "RATE_LIMITED" }, true);

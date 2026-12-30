@@ -31,6 +31,7 @@ const environmentSchema = z.object({
   MCP_ENDPOINT_PATH: z.string().regex(endpointPathPattern).default("/mcp"),
   MCP_ALLOWED_HOSTS: hostListSchema,
   MCP_ALLOWED_ORIGINS: originListSchema,
+  MCP_CLIENT_IP_HEADER: z.string().trim().default("").transform((value) => value.toLowerCase()).refine((value) => value.length === 0 || (/^x-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value !== "x-forwarded-for" && !["host", "authorization", "cookie"].includes(value))),
   MAX_REQUEST_BYTES: z.coerce.number().int().min(1_024).max(1_048_576).default(65_536),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).max(3_600_000).default(60_000),
@@ -54,6 +55,8 @@ export interface AppConfig {
   readonly allowedHosts: readonly string[];
   /** Exact Origin header values, including scheme and optional port. */
   readonly allowedOrigins: readonly string[];
+  /** Optional trusted reverse-proxy header containing one validated client IP address. */
+  readonly clientIpHeader: string | null;
   /** Maximum HTTP request body size in bytes. */
   readonly maxRequestBytes: number;
   /** Node HTTP request timeout in milliseconds. */
@@ -89,6 +92,7 @@ export function parseConfig(environment: NodeJS.ProcessEnv = process.env): AppCo
     endpointPath: parsed.MCP_ENDPOINT_PATH,
     allowedHosts: Object.freeze([...allowedHosts]),
     allowedOrigins: Object.freeze([...allowedOrigins]),
+    clientIpHeader: parsed.MCP_CLIENT_IP_HEADER.length === 0 ? null : parsed.MCP_CLIENT_IP_HEADER,
     maxRequestBytes: parsed.MAX_REQUEST_BYTES,
     requestTimeoutMs: parsed.REQUEST_TIMEOUT_MS,
     rateLimitWindowMs: parsed.RATE_LIMIT_WINDOW_MS,

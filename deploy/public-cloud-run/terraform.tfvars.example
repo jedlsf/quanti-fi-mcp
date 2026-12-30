@@ -1,0 +1,6 @@
+project_id                  = "your-google-cloud-project"
+region                      = "asia-southeast1"
+domain                      = "mcp.your-domain.example"
+service_name                = "quanti-fi-mcp-public"
+cloud_armor_requests_per_ip = 1200
+cloud_armor_interval_seconds = 60

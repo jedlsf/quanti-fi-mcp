@@ -193,10 +193,10 @@ Structured HTTP logs contain only severity, fixed service/message values, reques
 | `MAX_REQUEST_BYTES` | `65536` | HTTP body limit. |
 | `REQUEST_TIMEOUT_MS` | `30000` | HTTP request timeout. |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window. |
-| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests per window and direct socket peer. |
+| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests per window and rate-limit identity. |\n| `MCP_CLIENT_IP_HEADER` | Empty (direct peer) | Optional trusted reverse-proxy header containing one IP address. Set only when the ingress layer overwrites this header and direct access to the service is blocked. |
 | `LOG_LEVEL` | `info` | Structured log threshold. |
 
-The rate limiter is in-memory and per process. Forwarded IP headers are not trusted.
+The rate limiter is in-memory and per process. By default it uses the direct socket peer and never reads X-Forwarded-For. When MCP_CLIENT_IP_HEADER is explicitly configured, it uses only that named header and rejects missing or invalid values. This setting is safe only behind a trusted ingress layer that overwrites the header and prevents direct service access. The public Cloud Run blueprint uses Cloud Armor for a shared edge limit and sets this dedicated header at the load balancer.
 
 ## TypeScript entrypoint
 
