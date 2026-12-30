@@ -128,7 +128,7 @@ export function deserializeDateOnly(value: unknown): DateOnly {
  * @throws QuantiFiMcpError When the date is invalid or outside the supported year range.
  */
 export function serializeIsoDateTime(value: Date): string {
-  if (Object.getPrototypeOf(value) !== Date.prototype) {
+  if (!(value instanceof Date) || Object.getPrototypeOf(value) !== Date.prototype) {
     throw invalidArgument("Date-time value must be a standard Date instance.");
   }
 
