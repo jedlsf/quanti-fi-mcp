@@ -60,7 +60,7 @@ export function serializeQuantiFiDecimal(value: QuantiFiDecimalInstance): string
 
   let normalized: QuantiFiDecimalInstance;
   try {
-    normalized = toDecimal(value);
+    normalized = toDecimal(value.toString());
   } catch (cause) {
     throw new QuantiFiMcpError({
       code: "INVALID_ARGUMENT",
