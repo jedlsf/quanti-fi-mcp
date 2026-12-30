@@ -197,6 +197,30 @@ Unregistered formulas, iterative solvers, Monte Carlo and optimization workloads
 
 Phase 4, Phase 5, and Phase 6 local verification remain open until fresh typecheck, test, build, and full-check output has been recorded in their checklists. Phase 7 local protocol tests are included in PR #6 but still require a fresh npm run check. Phase 8 container build and Cloud Run staging deployment/smoke evidence also remain pending. A merged implementation or open pull request is not proof that these gates passed.
 
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](./CONTRIBUTING.md) for the development setup and pull-request process. Please report security vulnerabilities using the private process in [SECURITY.md](./SECURITY.md), not a public issue.
+
+---
+
 ## License
 
-Apache-2.0.
+QuantiFi is distributed under the [Apache License 2.0](LICENSE).
+
+---
+
+## Author
+
+Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+
+- **Developer**: [Josef Elijah Fabian](https://github.com/jedlsf)
+- **GitHub**: [https://github.com/jedlsf](https://github.com/jedlsf)
+- **Project Repository**: [https://github.com/jedlsf/quanti-fi-mcp](https://github.com/jedlsf/quanti-fi-mcp)
+
+---
+
+## Contact
+
+- **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
+- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
