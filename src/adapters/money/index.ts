@@ -62,6 +62,7 @@ export function deserializeMajikMoney(value: unknown): MajikMoney {
   const keys = Object.keys(value);
   if (
     keys.length !== 3 ||
+    Reflect.ownKeys(value).length !== 3 ||
     Object.getOwnPropertySymbols(value).length > 0 ||
     !Object.hasOwn(value, "__type") ||
     !Object.hasOwn(value, "amount") ||
