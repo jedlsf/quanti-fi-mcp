@@ -10,8 +10,8 @@ Vitest is the required runner for unit, integration, contract, security and adve
 | Integration | tests/integration | Node HTTP transport, health route, Host/Origin rejection, and HTTP body controls. |
 | Contract | tests/contract | Public QuantiFi 0.2.0 catalogue schema, package-version alignment, domain counts, stable IDs, and descriptor lookup. |
 | Security | tests/security | Request limits, rate limiting, redaction and transport guards. |
-| Adversarial | tests/adversarial | Malformed payloads, oversized chunked bodies, schema drift and hostile input regression. |
-| Fixtures | tests/fixtures | Deterministic synthetic and non-sensitive fixtures. |
+| Adversarial | tests/adversarial | Malformed payloads, oversized chunked bodies, schema drift, hostile input, and child-process protocol failures. |
+| Fixtures | tests/fixtures | Deterministic synthetic and non-sensitive fixtures, including controlled child-process behaviors. |
 
 ## Commands
 
@@ -61,8 +61,17 @@ npm run typecheck checks production source and test TypeScript separately. npm r
 - Normalized input byte, concurrency, elapsed-time, and output serializer limits are covered.
 - SDK exceptions map to safe errors without exposing raw exception text or stack traces.
 
-Tests remain deterministic. Do not duplicate QuantiFi formula implementation tests. Every bug fix adds a regression test.
+## Phase 6 isolation and adversarial coverage
+
+- Process-runner tests use a real child process and a deterministic fixture worker.
+- A synchronous runaway worker is terminated by the parent at the hard deadline.
+- A child error returns a stable code without raw diagnostics.
+- Extra fields and malformed IPC envelopes fail closed.
+- Output envelopes above the aggregate byte cap are rejected.
+- Service input and output byte budgets are enforced.
+- Separate calculation-service instances share one admission gate and reject the fifth active calculation.
+- Existing formula parity tests remain separate from process startup mechanics.
 
 ## Verification status
 
-Phase 4 verification is not yet evidenced by fresh local command output. Use docs/verification/PHASE_4_VERIFICATION.md to record typecheck, test, build, and full-check results. Phase 5 focused tests and npm run check must also be run before merge.
+Phase 4, Phase 5, and Phase 6 local verification remains open until fresh command output is recorded. Use docs/verification/PHASE_4_VERIFICATION.md and docs/verification/PHASE_6_VERIFICATION.md to record typecheck, test, build, and full-check results. Tests remain deterministic. Do not duplicate QuantiFi formula implementation tests; every bug fix adds a regression test.

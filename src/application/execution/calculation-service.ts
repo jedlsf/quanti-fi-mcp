@@ -1,10 +1,20 @@
 import { Buffer } from "node:buffer";
-import { performance } from "node:perf_hooks";
 import type { CatalogFormulaDescriptor, FormulaCatalogPort } from "../catalog/catalog-port.js";
 import type { JsonObject, JsonValue } from "../../core/types/json.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 import { serializeMcpResult } from "../../adapters/serialization/index.js";
 import type { FormulaExecutorRegistry, RegisteredFormulaExecutor } from "../../registry/executor-registry.js";
+import {
+  createCalculationProcessRunner,
+  type CalculationRunner,
+} from "./calculation-runner.js";
+import {
+  sharedCalculationExecutionGate,
+  type CalculationExecutionGate,
+} from "./execution-gate.js";
+import { CALCULATION_LIMITS } from "./execution-limits.js";
+
+export { CALCULATION_LIMITS } from "./execution-limits.js";
 
 /** Untrusted formula invocation accepted from the MCP boundary. */
 export interface CalculateFormulaInput {
@@ -26,26 +36,26 @@ export interface CalculationService {
   calculate(input: CalculateFormulaInput): Promise<CalculationResult>;
 }
 
-/** Resource budgets for the intentionally small Phase 5 execution surface. */
-export const CALCULATION_LIMITS = Object.freeze({
-  maximumInputBytes: 16_384,
-  maximumConcurrentExecutions: 4,
-  maximumElapsedMilliseconds: 2_500,
-});
-
 /**
  * Creates the statically registered calculation use case.
  *
- * Inputs are first normalized through the bounded JSON serializer. Formula
- * registration, operation identity, implementation status, validation policy,
- * and exact parameter names are checked before invocation.
+ * Inputs are normalized and size-checked in the parent process. The trusted
+ * runner executes a static formula ID in a child process and returns bounded
+ * JSON. A process-wide gate prevents stateless HTTP requests from multiplying
+ * the concurrency budget by creating separate MCP server instances.
+ *
+ * @param catalog Compatible QuantiFi formula catalogue.
+ * @param registry Trusted static executor registry used for preflight checks.
+ * @param runner Isolated calculation runner; injectable for deterministic tests.
+ * @param executionGate Shared process-wide execution admission gate.
+ * @returns Frozen calculation service.
  */
 export function createCalculationService(
   catalog: FormulaCatalogPort,
   registry: FormulaExecutorRegistry,
+  runner: CalculationRunner = createCalculationProcessRunner(),
+  executionGate: CalculationExecutionGate = sharedCalculationExecutionGate,
 ): CalculationService {
-  let activeExecutions = 0;
-
   return Object.freeze({
     calculate: async (input: CalculateFormulaInput): Promise<CalculationResult> => {
       const formulaId = input.formulaId;
@@ -98,16 +108,14 @@ export function createCalculationService(
       if (inputBytes > CALCULATION_LIMITS.maximumInputBytes) {
         throw resourceLimit("Calculation inputs exceed the configured size limit.");
       }
-      if (activeExecutions >= CALCULATION_LIMITS.maximumConcurrentExecutions) {
+      if (!executionGate.tryAcquire()) {
         throw resourceLimit("The calculation service is at its concurrent execution limit.");
       }
 
-      activeExecutions += 1;
       try {
-        const startedAt = performance.now();
-        let rawResult: unknown;
+        let rawResult: JsonValue;
         try {
-          rawResult = await executor.execute(normalizedInputs);
+          rawResult = await runner.execute(formulaId, normalizedInputs);
         } catch (error) {
           if (error instanceof QuantiFiMcpError) throw error;
           throw new QuantiFiMcpError({
@@ -116,11 +124,12 @@ export function createCalculationService(
           });
         }
 
-        if (performance.now() - startedAt > CALCULATION_LIMITS.maximumElapsedMilliseconds) {
-          throw resourceLimit("The calculation exceeded its elapsed-time budget.");
+        const result = serializeMcpResult(rawResult);
+        const outputBytes = Buffer.byteLength(JSON.stringify(result), "utf8");
+        if (outputBytes > CALCULATION_LIMITS.maximumOutputBytes) {
+          throw resourceLimit("Calculation output exceeds the configured size limit.");
         }
 
-        const result = serializeMcpResult(rawResult);
         return Object.freeze({
           formulaId: descriptor.id,
           formulaName: descriptor.name,
@@ -131,7 +140,7 @@ export function createCalculationService(
           result,
         });
       } finally {
-        activeExecutions -= 1;
+        executionGate.release();
       }
     },
   });
