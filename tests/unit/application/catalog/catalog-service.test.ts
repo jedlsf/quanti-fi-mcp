@@ -19,7 +19,7 @@ describe("createCatalogService", () => {
     expectIntegrationError(() => createCatalogService(createFakeCatalog("2.0.0")), "CATALOG_SCHEMA_INCOMPATIBLE");
   });
 
-  it("returns runtime and SDK compatibility information without advertising execution", () => {
+  it("returns runtime and SDK compatibility information without advertising execution by default", () => {
     const info = createCatalogService(createFakeCatalog()).getInfo();
 
     expect(info.sdkVersion).toBe("0.2.0");
@@ -27,7 +27,20 @@ describe("createCatalogService", () => {
     expect(info.discoverableFormulaCount).toBe(1);
     expect(info.discoverableOperationCount).toBe(1);
     expect(info.calculationExecutionAvailable).toBe(false);
-    expect(info.capabilities).toContain("catalogue.discovery");
+    expect(info.capabilities).toEqual(["catalogue.discovery", "formula.metadata"]);
+  });
+
+  it("advertises calculation capability only when the composed server opts in", () => {
+    const info = createCatalogService(createFakeCatalog(), {
+      calculationExecutionAvailable: true,
+    }).getInfo();
+
+    expect(info.calculationExecutionAvailable).toBe(true);
+    expect(info.capabilities).toEqual([
+      "catalogue.discovery",
+      "formula.metadata",
+      "formula.calculation",
+    ]);
   });
 
   it("filters domain foundations and the cross-cutting Tax capability independently", () => {

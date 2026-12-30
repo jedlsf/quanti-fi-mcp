@@ -4,7 +4,7 @@ Repository-level instructions for developers and coding agents.
 
 ## Product intent
 
-Build a public MCP integration for the actual `@thezelijah/quanti-fi` SDK. This repository is an adapter and server, not a duplicate calculation engine.
+Build a public MCP integration for the actual @thezelijah/quanti-fi SDK. This repository is an adapter and server, not a duplicate calculation engine.
 
 ## Required reading
 
@@ -14,33 +14,38 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 
 - Use TypeScript ESM and strict compiler settings.
 - Use Vitest for all tests. Do not add Jest or Node's built-in test runner.
-- No inferred `any`; prefer explicit types and `unknown` at untrusted boundaries.
-- Preserve `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`.
+- No inferred any; prefer explicit types and unknown at untrusted boundaries.
+- Preserve exactOptionalPropertyTypes and noUncheckedIndexedAccess.
 - Do not modify CI, release workflows or deployment configuration outside the approved scope.
-- Import QuantiFi documented package exports only. Never import internal `src` or `dist` paths.
+- Import QuantiFi documented package exports only. Never import internal src or dist paths.
 - Never reimplement financial or mathematical formulas.
 - Never dynamically dispatch from user-controlled method names or property paths.
 - Never expose formula descriptors marked planned, in-progress, or deferred through discovery tools.
 - An implemented descriptor is metadata, not an MCP executor and not proof of independent validation.
-- Never convert financial decimal strings to JavaScript `number`.
+- Never convert financial decimal strings to JavaScript number.
 - Use MajikMoney for currency-bearing inputs and results. Only src/adapters/money may import or construct MajikMoney.
 - Do not infer FX rates, tax rules, accounting methods, jurisdictions, day-count conventions or business assumptions.
 - Do not log raw inputs, outputs, credentials, headers or stack traces.
-- Keep the initial runtime stateless; no database or calculation history.
+- Keep the runtime stateless; no database or calculation history.
 - Bound request size, depth, collections, decimal length, BigInt length, concurrency and execution time as calculation support is introduced.
-- Every behavior change requires focused Vitest coverage and relevant integration/contract tests.
 
 ## Dependency direction
 
 Transport calls MCP tools. Tools call application services. Application services call ports and adapters. Adapters call documented QuantiFi APIs. Core types and errors remain transport- and SDK-independent.
 
-Only `src/adapters/quanti-fi` may import QuantiFi. Only `src/adapters/money` may import or own MajikMoney conversion. Serialization is centralized in `src/adapters/serialization`. No other source layer may convert these SDK values directly.
+Only src/adapters/quanti-fi may import QuantiFi. It owns catalogue adaptation, precision-safe value hydration, and statically selected SDK operation wrappers. Only src/adapters/money may import or own MajikMoney conversion. Serialization is centralized in src/adapters/serialization. No other source layer may import or directly convert these SDK values.
 
-## Formula catalogue
+## Formula catalogue and execution
 
-QuantiFi owns formula IDs and descriptors. MCP consumes the upstream `@thezelijah/quanti-fi/catalog` API and fails closed on an unsupported schema version. Never create a parallel local formula catalogue or scrape Markdown at runtime.
+QuantiFi owns formula IDs and descriptors. MCP consumes the upstream @thezelijah/quanti-fi/catalog API and fails closed on an unsupported schema version. Never create a parallel local formula catalogue or scrape Markdown at runtime.
 
-Discovery tools expose only descriptors with `implementationStatus: "implemented"`. They preserve `validationStatus` exactly as upstream; implemented does not imply validated. The discovery server does not execute formulas. Phase 4 provides a bounded static typed executor-registry foundation and tested value-adapter contracts. The registry must remain empty until an operation is explicitly reviewed and registered with formula-specific input parsing and direct-SDK parity tests. Catalogue entries must never populate it automatically.
+Discovery tools expose only descriptors with implementationStatus implemented. They preserve validationStatus exactly as upstream; implemented does not imply validated.
+
+The calculation registry is separate from the catalogue and contains only manually reviewed typed handlers. Every registration must include an exact formula ID, static public API identity, required parameter order, strict input parser, and handler. The runtime must confirm that the descriptor still matches the registered API, parameter order, exact mapping, and direct wire compatibility before execution. Catalogue entries must never populate the registry automatically.
+
+The default validation policy is validated-only. An individual pending formula may opt in only with allow-pending and a 20–500 character review rationale. The returned result must disclose the pending upstream status. Do not treat this as independent validation. Unregistered formulas remain discovery-only.
+
+Current registrations are limited to four scalar BasicFinance operations: BF.CAGR, BF.PERCENTAGE_CHANGE, BF.RATIO, and BF.DISCOUNT_FACTOR. Add new registrations only with formula-specific tests and direct parity tests against the public SDK method.
 
 ## CLI boundary
 
@@ -57,4 +62,4 @@ Run focused tests during development, then the full check before marking a miles
 
 ## Documentation and PRs
 
-Update API_REFERENCE.md and relevant architecture docs when public contracts, errors, configuration or security boundaries change. Record long-lived decisions as ADRs. Use .github/PULL_REQUEST_TEMPLATE.md, keep PRs focused, state exclusions, and provide fresh test evidence.
+Update API_REFERENCE.md and relevant architecture docs when public contracts, errors, configuration or security boundaries change. Record long-lived decisions as ADRs. Use .github/PULL_REQUEST_TEMPLATE.md, keep PRs focused, state exclusions, and provide fresh test evidence. Phase 4 verification remains open until local command output is recorded in docs/verification/PHASE_4_VERIFICATION.md.

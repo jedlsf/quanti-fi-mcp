@@ -2,47 +2,35 @@
 
 ## Vision
 
-Make QuantiFi's documented financial and mathematical capabilities discoverable to MCP clients through a reliable, precision-safe, secure, and well-documented integration.
+Make QuantiFi's documented financial and mathematical capabilities discoverable and selectively executable through a reliable, precision-safe, secure, and well-documented MCP integration.
 
-ChatGPT provides the conversational interface and reasoning. QuantiFi owns formula definitions, numerical behavior, and the calculation APIs.
+ChatGPT provides the conversational interface and reasoning. QuantiFi owns formula definitions, numerical behavior, and calculation APIs.
 
 ## Principles
 
 1. QuantiFi owns formula implementations and metadata.
-2. Clients discover and inspect formulas before attempting a calculation.
-3. Formula execution is unavailable until an explicit typed executor exists.
-4. Decimal, MajikMoney, BigInt, date and unit values require loss-preserving wire adapters before execution is enabled.
+2. Clients discover and inspect formulas before a calculation.
+3. Only explicitly registered static public SDK operations may execute.
+4. Decimal, MajikMoney, BigInt, date and unit values use loss-preserving adapters.
 5. Implemented and validated states remain distinct.
-6. Public operation is bounded, rate-controlled and observable.
+6. Execution is formula-specific, resource-bounded and observable.
 7. The service is stateless by default.
 8. Future clients reuse the same application services and typed adapters.
 
-## Current phase
+## Current phase status
 
-The discovery server consumes the published `@thezelijah/quanti-fi@0.2.0` catalogue API (schema `1.0.0`). It provides:
+- Phases 0–3: merged and implemented.
+- Phase 4: adapter and registry foundation merged in PR #3. Verification is still pending; see docs/verification/PHASE_4_VERIFICATION.md.
+- Phase 5: typed calculation surface is proposed in open PR #4, with verification pending. It registers four scalar BasicFinance formulas and exposes one quanti_fi_calculate tool.
+- Phase 6 onward: security hardening, protocol-level end-to-end tests, deployment and public release remain planned.
 
-- Four read-only discovery tools: server information, domain listing, formula search, and exact formula description.
-- Stateless Streamable HTTP and local stdio transports.
-- Request-size, Host/Origin, timeout, and rate controls.
-- Contract tests for the upstream catalogue.
-- Precision-safe QuantiFi Decimal/date/unit adapters, MajikMoney conversion, bounded BigInt handling, and recursive JSON result serialization.
-- An explicit, empty-by-default typed formula executor registry foundation.
-- No formula registrations, calculation tool, or calculation execution.
+## Current capabilities
 
-## Target coverage
+The service consumes @thezelijah/quanti-fi@0.2.0 and catalogue schema 1.0.0. It provides four read-only discovery tools and one calculation tool over four explicit formula registrations.
 
-- 18 financial domains.
-- 20 mathematical foundations.
-- Cross-cutting Tax capability.
-- Formula metadata discovery from upstream QuantiFi catalogue.
-- Future typed execution of approved public QuantiFi APIs.
-- Precision-safe typed adapters and static executor registry foundation (Phase 4).
-- Vitest unit, integration, contract, security and adversarial tests.
-- Cloud Run deployment and public MCP publication.
+The initial calculation formulas are BF.CAGR, BF.PERCENTAGE_CHANGE, BF.RATIO, and BF.DISCOUNT_FACTOR. Each uses decimal-string input, the public QuantiFi SDK method, exact upstream descriptor matching, and result serialization through the Phase 4 bounded adapter. All four are currently marked pending by upstream validation metadata and are individually opted in with rationale; calculation responses disclose that status.
 
-## Excluded from the initial service
-
-Live market data, brokerage, trading, payment processing, custody, accounting ledgers, automatic tax/accounting policy selection, professional advice claims, user accounts, and persistence of financial inputs.
+Every other implemented catalogue entry remains discoverable but not callable until a reviewed static registration and direct SDK parity tests are added.
 
 ## Workstreams
 
@@ -52,42 +40,42 @@ QuantiFi 0.2.0 provides a machine-readable, versioned catalogue with stable IDs,
 
 ### B. MCP server and transports — complete in merged PR #2
 
-Implement the official MCP SDK v2 server, stateless Streamable HTTP, local stdio, health check, validated configuration, graceful shutdown, and request controls.
+Official MCP SDK v2 server, stateless Streamable HTTP, local stdio, health check, validated configuration, graceful shutdown, and request controls.
 
 ### C. Catalogue integration — complete in merged PR #2
 
-Consume the public QuantiFi catalogue API, check schema compatibility, and expose info, domain listing, implemented-formula search and exact formula description. The service never constructs a second formula catalogue.
+Public QuantiFi catalogue adapter, schema compatibility checks, server info, domain listing, implemented-formula search, and exact formula description.
 
-### D. Calculation adapters and registry foundation — implemented in Phase 4
+### D. Precision-safe adapters and registry foundation — implemented in merged PR #3; verification pending
 
-The service now has bounded Decimal, MajikMoney, BigInt, date, unit, quantity, and recursive JSON adapters. A static registry accepts only explicit typed executor wrappers, validates unique IDs, and performs exact Map lookup. It is empty by default and is never generated from catalogue metadata. No formula executes through MCP yet.
+Decimal, MajikMoney, BigInt, date, unit, quantity, recursive JSON serialization, and a static typed registry foundation. The Phase 4 checklist is still open until fresh typecheck, test, and build commands are recorded.
 
-### E. Calculation tool surface — Phase 5
+### E. Calculation execution — implemented in Phase 5 branch; verification pending
 
-Add formula-specific input validators and explicitly approved QuantiFi public operations to the static registry. Add the calculation tool only after direct-SDK parity tests, policies for implemented-but-unvalidated formulas, normalized serialization, and execution budgets are in place.
+One calculation tool, strict per-formula input parsers, static public SDK operation wrappers, validation status policy, descriptor-to-registration consistency checks, direct parity tests, and normalized result serialization. Current initial formula coverage is deliberately narrow.
 
-### F. Security and resilience
+### F. Security and resilience — next
 
-Continue request budgets, bounded concurrency, deadlines, rate limiting, redaction, error mapping and adversarial coverage as the calculation surface is introduced.
+Extend adversarial coverage, protocol-level execution tests, request budgets, bounded concurrency, deadlines, dependency review, and CPU isolation before registering expensive methods. Do not treat the current post-completion elapsed check as hard CPU preemption.
 
-### G. Deployment and publication
+### G. Deployment and publication — later
 
-Containerize, deploy a staging revision to Cloud Run, smoke-test the remote MCP endpoint, document it and prepare the public connection/submission.
+Containerize, deploy a staging revision to Cloud Run, smoke-test the remote MCP endpoint, document it, and prepare the public connection/submission.
 
 ## Technical baseline
 
 - TypeScript ESM, strict mode.
-- Node.js versions supported by QuantiFi.
+- Supported Node.js versions in package.json.
 - Official MCP TypeScript SDK v2.
 - Streamable HTTP remotely and stdio locally.
 - Zod 4.
 - Vitest.
-- Published QuantiFi SDK and MajikMoney, with explicit adapter ownership boundaries.
+- Published QuantiFi SDK and MajikMoney with explicit adapter ownership boundaries.
 - Google Cloud Run target.
 - No persistence in the initial service.
 
 ## Release gates
 
-Public calculation execution requires catalogue-to-executor compatibility checks, lossless input/output adapters, direct-SDK parity tests, resource limits, security/adversarial suites, dependency review, and clear disclosure of assumptions. Public hosted release additionally requires staging MCP smoke tests, no raw financial data in logs, verified deployment configuration, and public privacy/support metadata.
+Public calculation execution requires direct-SDK parity tests, formula-specific input validation, exact descriptor-to-registration matching, lossless adapters, validation policy, bounded outputs and inputs, security/adversarial tests, dependency review, and clear disclosure of assumptions. Public hosted release additionally requires staging MCP smoke tests, no raw financial data in logs, verified deployment configuration, and public privacy/support metadata.
 
-See ROADMAP.md for delivery phases. A formula is callable through MCP only when its metadata is implemented, a static executor is registered, its adapter and schema are tested, and current release policy permits execution. Catalogue discovery by itself does not make a formula callable.
+See ROADMAP.md for delivery phases. A formula is callable only when its metadata is implemented, a static executor is registered, its schema and adapters are tested, current validation policy permits execution, and the runtime descriptor still matches the trusted registration. Catalogue discovery by itself does not make a formula callable.
