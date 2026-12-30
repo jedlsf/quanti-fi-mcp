@@ -4,8 +4,8 @@
 |---|---|---|
 | 0 | Design, architecture, repository scaffold and Vitest foundation | Complete — merged PR #1 |
 | 1 | Upstream QuantiFi formula catalogue | Complete — QuantiFi 0.2.0 |
-| 2 | MCP server factory and Streamable HTTP / stdio transports | Implemented in this PR |
-| 3 | Catalogue adapter, compatibility checks and discovery | Implemented in this PR |
+| 2 | MCP server factory and Streamable HTTP / stdio transports | Complete — merged PR #2 |
+| 3 | Catalogue adapter, compatibility checks and discovery | Complete — merged PR #2 |
 | 4 | Precision-safe adapters and explicit executor registry foundation | Implemented in this PR — verification pending |
 | 5 | Calculation tool registration and typed execution | Planned |
 | 6 | Security hardening, resource controls and adversarial coverage | Planned |
@@ -23,7 +23,7 @@ Delivered in QuantiFi 0.2.0. The published SDK exposes the immutable formula cat
 
 ## Phases 2–3 — MCP server and discovery
 
-This PR delivers:
+Merged PR #2 delivered:
 
 - MCP server factory and four read-only discovery tools.
 - Stateless Streamable HTTP and local stdio transports.
