@@ -58,7 +58,18 @@ export function serializeQuantiFiDecimal(value: QuantiFiDecimalInstance): string
     throw invalidArgument("Value must be a finite QuantiFi Decimal.");
   }
 
-  const serialized = value.toString();
+  let normalized: QuantiFiDecimalInstance;
+  try {
+    normalized = toDecimal(value);
+  } catch (cause) {
+    throw new QuantiFiMcpError({
+      code: "INVALID_ARGUMENT",
+      message: "Decimal output exceeds the supported QuantiFi bounds.",
+      cause,
+    });
+  }
+
+  const serialized = normalized.toString();
   assertDecimalTextLength(serialized);
   return serialized;
 }
