@@ -31,6 +31,7 @@ describe("QuantiFi value adapters", () => {
     expect(() => deserializeQuantiFiDecimal(1.25)).toThrow();
     expect(() => deserializeQuantiFiDecimal("NaN")).toThrow();
     expect(() => deserializeQuantiFiDecimal("1".repeat(1025))).toThrow();
+    expect(() => serializeQuantiFiDecimal(new QuantiFiDecimal("1e10001"))).toThrow();
   });
 
   it("validates date-only values using QuantiFi calendar rules", () => {
