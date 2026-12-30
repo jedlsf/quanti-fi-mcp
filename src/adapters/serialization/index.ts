@@ -124,6 +124,9 @@ export function serializeMcpResult(value: unknown): JsonValue {
       }
 
       if (current instanceof Date) {
+        if (Reflect.ownKeys(current).length > 0) {
+          throw invalidArgument("Date values with additional own properties cannot be serialized.");
+        }
         return serializeIsoDateTime(current);
       }
 
@@ -166,7 +169,12 @@ function encodeArray(
   }
 
   const keys = Object.keys(value);
-  if (keys.length !== value.length || Object.getOwnPropertySymbols(value).length > 0) {
+  const ownKeys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length ||
+    ownKeys.length !== value.length + 1 ||
+    Object.getOwnPropertySymbols(value).length > 0
+  ) {
     throw invalidArgument("Sparse arrays and arrays with custom properties are not supported.");
   }
 
@@ -191,6 +199,9 @@ function encodeRecord(
   }
 
   const keys = Object.keys(value);
+  if (Reflect.ownKeys(value).length !== keys.length) {
+    throw invalidArgument("Non-enumerable object properties cannot be serialized.");
+  }
   if (keys.length > SERIALIZATION_LIMITS.maxCollectionLength) {
     throw resourceLimit("Object exceeds the supported property count.");
   }
