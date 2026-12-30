@@ -22,8 +22,10 @@ Every HTTP request is untrusted. Threats include oversized or chunked payloads, 
 ### Transport
 
 - HTTPS is expected in production; TLS may terminate at the hosting platform.
-- Exact Host header allowlisting is required, including the port when present.
-- Origin allowlisting compares full Origins including scheme; requests without Origin are allowed.
+- The Node middleware guards validate Host and Origin hostnames without considering ports.
+- The Streamable HTTP transport applies a second, exact check on the MCP endpoint: Host values include the port when present, and Origin values include scheme, hostname and port.
+- Configure `MCP_ALLOWED_HOSTS` with the exact Host header values and `MCP_ALLOWED_ORIGINS` with exact Origin URLs. The server derives hostname-only lists for the outer Node middleware guards.
+- Requests without an Origin header are allowed for non-browser MCP clients.
 - Stateless Streamable HTTP uses a fresh MCP server/transport pair per request.
 - Request body size is capped before JSON parsing, including chunked bodies.
 - Node HTTP request/header timeouts and conservative header limits are configured.
