@@ -16,7 +16,7 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 - Use Vitest for all tests. Do not add Jest or Node's built-in test runner.
 - No inferred any; prefer explicit types and unknown at untrusted boundaries.
 - Preserve exactOptionalPropertyTypes and noUncheckedIndexedAccess.
-- Do not modify CI, release workflows or deployment configuration outside the approved scope.
+- Do not modify CI or release workflows unless the task explicitly includes them.
 - Import QuantiFi documented package exports only. Never import internal src or dist paths.
 - Never reimplement financial or mathematical formulas.
 - Never dynamically dispatch from user-controlled method names or property paths.
@@ -25,7 +25,7 @@ Before architecture or implementation changes, read README.md, MASTERPLAN.md, RO
 - Never convert financial decimal strings to JavaScript number.
 - Use MajikMoney for currency-bearing inputs and results. Only src/adapters/money may import or construct MajikMoney.
 - Do not infer FX rates, tax rules, accounting methods, jurisdictions, day-count conventions or business assumptions.
-- Do not log raw inputs, outputs, credentials, headers or stack traces.
+- Do not log raw inputs, outputs, credentials, headers, remote addresses, or stack traces.
 - Keep the runtime stateless; no database or calculation history.
 - Bound request size, depth, collections, decimal length, BigInt length, concurrency and execution time as calculation support is introduced.
 
@@ -51,15 +51,30 @@ Current registrations are limited to four scalar BasicFinance operations: BF.CAG
 
 The QuantiFi Commander CLI is a separate developer-facing terminal interface. Do not spawn it from the MCP server, parse its console output, or use process invocation as an SDK adapter. Call documented package APIs in-process.
 
+## HTTP and hosted deployment
+
+- Preserve stateless Streamable HTTP: a fresh MCP server and transport are created per request while application services remain shared for the listener lifetime.
+- Keep Host and Origin validation enabled for all MCP/application routes.
+- /healthz and /readyz may bypass Host/Origin validation only because they expose fixed, non-sensitive status data for platform probes.
+- Readiness must be withdrawn before graceful shutdown.
+- Keep Cloud Run staging IAM-authenticated. Never add public invoker access without an explicit Phase 9 security decision.
+- Retain explicit CPU, memory, concurrency, scale, timeout and probe limits.
+- The worker V8 old-space setting is not a total process-memory limit; container/OS resource quotas are still mandatory.
+- Do not add payload, formula-input, formula-result, credentials, remote-address or header logging.
+
 ## Test commands
 
-    npm run typecheck
-    npm test
-    npm run build
-    npm run check
+~~~powershell
+npm run typecheck
+npm test
+npm run build
+npm run check
+~~~
+
+For a built container, use the commands in docs/verification/PHASE_7_8_VERIFICATION.md. Do not mark the smoke test or staging deployment complete without its real output.
 
 Run focused tests during development, then the full check before marking a milestone complete.
 
 ## Documentation and PRs
 
-Update API_REFERENCE.md and relevant architecture docs when public contracts, errors, configuration or security boundaries change. Record long-lived decisions as ADRs. Use .github/PULL_REQUEST_TEMPLATE.md, keep PRs focused, state exclusions, and provide fresh test evidence. Phase 4 verification remains open until local command output is recorded in docs/verification/PHASE_4_VERIFICATION.md.
+Update API_REFERENCE.md and relevant architecture docs when public contracts, errors, configuration or security boundaries change. Record long-lived decisions as ADRs. Use .github/PULL_REQUEST_TEMPLATE.md, keep PRs focused, state exclusions, and provide fresh test evidence. Phase 4, Phase 5, Phase 6, and Phase 7–8 verification remain open until command output and, for Phase 8, real staging evidence are recorded in docs/verification/.

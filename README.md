@@ -52,22 +52,21 @@ TypeScript ESM, strict compiler settings, official MCP TypeScript SDK v2, Stream
 
 Use Node.js ^22.12.0 || ^24.0.0 || >=26.0.0.
 
-    npm install
-    cp .env.example .env
-    npm run check
-    npm run build
-    npm start
+~~~powershell
+npm install
+npm run check
+npm run build
+npm start
+~~~
 
-The default HTTP endpoint is http://127.0.0.1:8080/mcp. The liveness endpoint is GET /healthz.
+The default HTTP endpoint is http://127.0.0.1:8080/mcp. The liveness endpoint is GET /healthz; readiness is GET /readyz.
 
 For a local stdio server:
 
-    MCP_TRANSPORT=stdio npm start
-
-On Windows PowerShell:
-
-    $env:MCP_TRANSPORT = "stdio"
-    npm start
+~~~powershell
+$env:MCP_TRANSPORT = "stdio"
+npm start
+~~~
 
 ### HTTP configuration
 
@@ -76,7 +75,7 @@ The example environment file includes these controls:
 | Variable | Default | Purpose |
 |---|---:|---|
 | HOST | 127.0.0.1 | HTTP bind address. |
-| PORT | 8080 | HTTP port. |
+| PORT | 8080 | HTTP port; Cloud Run injects PORT at runtime. |
 | MCP_ENDPOINT_PATH | /mcp | MCP endpoint path. |
 | MCP_ALLOWED_HOSTS | Local Host values derived from the port | Exact Host header allowlist, including a port when present. |
 | MCP_ALLOWED_ORIGINS | Local HTTP Origins derived from the port | Exact Origin allowlist. Requests without an Origin header are accepted. |
@@ -84,6 +83,7 @@ The example environment file includes these controls:
 | REQUEST_TIMEOUT_MS | 30000 | Node HTTP request timeout. |
 | RATE_LIMIT_WINDOW_MS | 60000 | Fixed rate-limit window. |
 | RATE_LIMIT_MAX_REQUESTS | 120 | Requests per window and direct socket peer. |
+| LOG_LEVEL | info | Minimum severity for structured HTTP request logs. |
 
 Calculation budgets are fixed in reviewed server code, not supplied by an MCP caller or environment variable:
 
@@ -97,49 +97,86 @@ Calculation budgets are fixed in reviewed server code, not supplied by an MCP ca
 
 The 64 MiB setting limits V8 old-space only. It is not a total process RSS, native-memory, or operating-system quota. Cloud Run/container CPU and memory limits remain deployment responsibilities.
 
-For a public deployment, configure HOST=0.0.0.0 and supply the exact service Host value in MCP_ALLOWED_HOSTS. Add permitted browser/client Origins to MCP_ALLOWED_ORIGINS. Do not rely on forwarded IP headers; this implementation uses the direct socket peer for the in-memory rate limit.
+For a public deployment, set HOST=0.0.0.0 and supply the exact service Host value in MCP_ALLOWED_HOSTS. Add permitted browser/client Origins to MCP_ALLOWED_ORIGINS. Do not rely on forwarded IP headers; this implementation uses the direct socket peer for the in-memory rate limit.
+
+## Container and Cloud Run staging
+
+The repository includes a multi-stage Dockerfile and a private-by-default Cloud Run staging workflow.
+
+Build a local image:
+
+~~~powershell
+docker build --platform linux/amd64 --build-arg NODE_IMAGE=node:24-alpine -t quanti-fi-mcp:local .
+docker run --rm -p 8080:8080 -e HOST=0.0.0.0 -e MCP_ALLOWED_HOSTS=127.0.0.1:8080 quanti-fi-mcp:local
+~~~
+
+In another terminal, run the container smoke test:
+
+~~~powershell
+$env:MCP_SMOKE_URL = "http://127.0.0.1:8080"
+node scripts/mcp-smoke-test.mjs
+~~~
+
+To deploy a private staging service, authenticate Docker and gcloud first, then run:
+
+~~~powershell
+.scriptsdeploy-cloud-run.ps1 -ProjectId <project-id> -Region <region>
+~~~
+
+The script creates the Artifact Registry Docker repository if it is absent, builds an image tagged with the current Git commit, deploys the service without unauthenticated access, updates the Host allowlist to the generated Cloud Run hostname, and runs the MCP protocol/calculation smoke test using an identity token. Use -AllowedOrigins to supply exact browser origins. Use -NodeImage with a digest-pinned image for an immutable production base.
+
+The Cloud Run template uses one vCPU, 1 GiB memory, concurrency four, up to five instances, and a 60-second request timeout. It configures /readyz as the startup probe and /healthz as the liveness probe. The service remains IAM-authenticated. No public invoker binding is created.
+
+The deployment script requires a configured Google Cloud project, billing, enabled Cloud Run and Artifact Registry APIs, suitable IAM permissions, Docker, and an active gcloud login. A staging environment has not been deployed by this repository change. See the [deployment runbook](docs/architecture/DEPLOYMENT.md), [Cloud Run operations guide](deploy/cloud-run/OPERATIONS.md), and [Phase 7–8 verification checklist](docs/verification/PHASE_7_8_VERIFICATION.md).
 
 ## Architecture
 
-    MCP client
-       │
-       ├── Streamable HTTP (/mcp)
-       └── stdio
-            │
-            ▼
-    MCP server: four discovery tools + one calculate tool
-            │
-            ├── Catalogue service → QuantiFi catalogue adapter
-            │
-            └── Calculation service → static formula registry
-                                      │
-                                      ▼
-                             Parent process supervisor
-                                      │ JSON IPC
-                                      ▼
-                             One child process per call
-                                      │
-                                      ▼
-                             Static QuantiFi adapter
-                                      │
-                                      ▼
-                             Published QuantiFi SDK
+~~~text
+MCP client
+   |
+   +-- Streamable HTTP (/mcp)
+   +-- stdio
+         |
+         v
+MCP server: four discovery tools + one calculate tool
+         |
+         +-- Catalogue service -> QuantiFi catalogue adapter
+         |
+         +-- Calculation service -> static formula registry
+                                      |
+                                      v
+                            Parent process supervisor
+                                      | JSON IPC
+                                      v
+                            One child process per call
+                                      |
+                                      v
+                            Static QuantiFi adapter
+                                      |
+                                      v
+                            Published QuantiFi SDK
+~~~
 
 The QuantiFi adapter is the only runtime import boundary for QuantiFi; the money adapter is the only runtime import boundary for MajikMoney. Registry entries are trusted code and are never generated from catalogue metadata. Stateless HTTP creates a fresh MCP server/transport per request but shares one calculation service and a process-wide execution gate.
 
 ## Documentation
 
-- API Reference
-- Agent Instructions
-- Masterplan
-- Roadmap
-- Contributing
-- Security
-- Documentation Index
-- Architecture and exact folder map
-- Phase 4 Verification Checklist
-- Phase 6 Verification Checklist
-- ADR 0007 — Isolated Calculation Processes
+- [API Reference](API_REFERENCE.md)
+- [Agent Instructions](AGENTS.md)
+- [Masterplan](MASTERPLAN.md)
+- [Roadmap](ROADMAP.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
+- [Documentation Index](docs/README.md)
+- [Architecture and exact folder map](docs/architecture/OVERVIEW.md)
+- [Client and MCP Inspector examples](docs/CLIENT_EXAMPLES.md)
+- [Deployment architecture](docs/architecture/DEPLOYMENT.md)
+- [Cloud Run operations guide](deploy/cloud-run/OPERATIONS.md)
+- [Phase 4 Verification Checklist](docs/verification/PHASE_4_VERIFICATION.md)
+- [Phase 6 Verification Checklist](docs/verification/PHASE_6_VERIFICATION.md)
+- [Phase 7–8 Verification Checklist](docs/verification/PHASE_7_8_VERIFICATION.md)
+- [ADR 0007 — Isolated Calculation Processes](docs/adr/0007-isolated-calculation-processes.md)
+- [ADR 0008 — Cloud Run Container Deployment](docs/adr/0008-cloud-run-container-deployment.md)
 
 ## Upstream dependency
 
@@ -154,7 +191,7 @@ Unregistered formulas, iterative solvers, Monte Carlo and optimization workloads
 
 ## Verification status
 
-Phase 4, Phase 5, and Phase 6 implementation work is present, but fresh local typecheck, test, and build evidence remains outstanding. See docs/verification/PHASE_4_VERIFICATION.md and docs/verification/PHASE_6_VERIFICATION.md. Do not treat merged code or an open pull request as proof that these commands passed.
+Phase 4, Phase 5, and Phase 6 local verification remain open until fresh typecheck, test, build, and full-check output has been recorded in their checklists. Phase 7 local protocol tests are included in PR #6 but still require a fresh npm run check. Phase 8 container build and Cloud Run staging deployment/smoke evidence also remain pending. A merged implementation or open pull request is not proof that these gates passed.
 
 ## License
 

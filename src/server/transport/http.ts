@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
   type Server,
   type ServerResponse,
 } from "node:http";
+import { performance } from "node:perf_hooks";
 import {
   hostHeaderValidation,
   NodeStreamableHTTPServerTransport,
@@ -21,6 +23,7 @@ import {
 } from "../../application/execution/calculation-service.js";
 import { createDefaultFormulaExecutorRegistry } from "../../application/execution/default-executors.js";
 import type { AppConfig } from "../../config/env.js";
+import { writeHttpRequestLog } from "../../observability/structured-log.js";
 import { createMcpServer } from "../create-server.js";
 import {
   InvalidJsonRequestError,
@@ -30,6 +33,19 @@ import {
 import { createFixedWindowRateLimiter } from "../../security/rate-limiter.js";
 
 const HEALTH_PATH = "/healthz";
+const READINESS_PATH = "/readyz";
+const readyServers = new WeakSet<Server>();
+const drainingServers = new WeakSet<Server>();
+
+/**
+ * Mark a listening HTTP server as draining so readiness checks fail before
+ * process shutdown stops accepting new connections.
+ * @param server HTTP server returned by createHttpServer or listenHttpServer.
+ */
+export function markHttpServerDraining(server: Server): void {
+  drainingServers.add(server);
+  readyServers.delete(server);
+}
 
 function writeJson(
   response: ServerResponse,
@@ -57,6 +73,33 @@ function requestPath(request: IncomingMessage): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function registerRequestLogging(
+  request: IncomingMessage,
+  response: ServerResponse,
+  config: AppConfig,
+): void {
+  const path = requestPath(request);
+  if (
+    request.method === "GET" &&
+    (path === HEALTH_PATH || path === READINESS_PATH)
+  ) {
+    return;
+  }
+
+  const requestId = randomUUID();
+  const startedAt = performance.now();
+  response.setHeader("x-request-id", requestId);
+  response.once("finish", () => {
+    writeHttpRequestLog({
+      requestId,
+      method: request.method ?? "UNKNOWN",
+      route: path === config.endpointPath ? "mcp" : "other",
+      statusCode: response.statusCode,
+      durationMs: performance.now() - startedAt,
+    }, config.logLevel);
+  });
 }
 
 function sendRequestError(response: ServerResponse, error: unknown): void {
@@ -99,6 +142,11 @@ export interface HttpServerDependencies {
  * Creates the Node HTTP server. Streamable HTTP is stateless and creates a fresh
  * MCP server/transport pair for each request; shared application services keep
  * calculation admission limits consistent across those per-request server instances.
+ *
+ * The health and readiness endpoints intentionally bypass Host/Origin checks so
+ * Cloud Run probes can reach them. They return no internal configuration or data.
+ * Every MCP and ordinary application route remains protected by both guards.
+ *
  * @param config Validated immutable runtime configuration.
  * @param dependencies Optional catalogue or application service overrides.
  * @returns An unstarted Node HTTP server.
@@ -121,6 +169,8 @@ export function createHttpServer(
   const validateOrigin = originValidation(getAllowedOriginHostnames(config.allowedOrigins));
 
   const server = createServer((request, response) => {
+    registerRequestLogging(request, response, config);
+
     void (async (): Promise<void> => {
       const path = requestPath(request);
       if (path === undefined) {
@@ -128,12 +178,21 @@ export function createHttpServer(
         return;
       }
 
-      if (!validateHost(request, response) || !validateOrigin(request, response)) return;
-
+      // Platform probes must remain reachable while an instance is starting or draining.
       if (path === HEALTH_PATH && request.method === "GET") {
         writeJson(response, 200, { status: "ok", service: "quanti-fi" });
         return;
       }
+      if (path === READINESS_PATH && request.method === "GET") {
+        const ready = readyServers.has(server) && !drainingServers.has(server);
+        writeJson(response, ready ? 200 : 503, {
+          status: ready ? "ready" : "not_ready",
+          service: "quanti-fi",
+        });
+        return;
+      }
+
+      if (!validateHost(request, response) || !validateOrigin(request, response)) return;
 
       if (path !== config.endpointPath) {
         writeJson(response, 404, { error: "NOT_FOUND" }, true);
@@ -188,6 +247,14 @@ export function createHttpServer(
     })().catch((error: unknown) => {
       sendRequestError(response, error);
     });
+  });
+
+  server.once("listening", () => {
+    if (!drainingServers.has(server)) readyServers.add(server);
+  });
+  server.once("close", () => {
+    readyServers.delete(server);
+    drainingServers.delete(server);
   });
 
   server.requestTimeout = config.requestTimeoutMs;

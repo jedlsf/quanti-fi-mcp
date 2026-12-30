@@ -2,7 +2,16 @@ import { createServer, request as httpRequest, type OutgoingHttpHeaders, type Se
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseConfig } from "../../src/config/env.js";
-import { createHttpServer } from "../../src/server/transport/http.js";
+import {
+  createHttpServer,
+  markHttpServerDraining,
+} from "../../src/server/transport/http.js";
+
+interface HttpTestResponse {
+  readonly statusCode: number;
+  readonly body: string;
+  readonly contentType: string;
+}
 
 async function reservePort(): Promise<number> {
   const probe: Server = createServer();
@@ -20,7 +29,7 @@ async function reservePort(): Promise<number> {
 async function sendRequest(
   url: string,
   options: { readonly method?: string; readonly headers?: OutgoingHttpHeaders; readonly body?: string } = {},
-): Promise<{ readonly statusCode: number; readonly body: string }> {
+): Promise<HttpTestResponse> {
   return new Promise((resolve, reject) => {
     const outgoing = httpRequest(url, {
       method: options.method ?? "GET",
@@ -31,12 +40,49 @@ async function sendRequest(
       incoming.on("end", () => resolve({
         statusCode: incoming.statusCode ?? 0,
         body: Buffer.concat(chunks).toString("utf8"),
+        contentType: incoming.headers["content-type"] ?? "",
       }));
     });
     outgoing.once("error", reject);
     if (options.body !== undefined) outgoing.write(options.body);
     outgoing.end();
   });
+}
+
+function parseMcpResponse(response: HttpTestResponse): Record<string, unknown> {
+  if (response.contentType.includes("text/event-stream")) {
+    const dataLines = response.body.split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice("data:".length).trim())
+      .filter(Boolean);
+    const lastData = dataLines.at(-1);
+    if (lastData === undefined) {
+      throw new Error("The MCP SSE response did not contain a data event.");
+    }
+    return JSON.parse(lastData) as Record<string, unknown>;
+  }
+  return JSON.parse(response.body) as Record<string, unknown>;
+}
+
+async function sendMcpMessage(
+  url: string,
+  message: Record<string, unknown>,
+  protocolVersion?: string,
+): Promise<Record<string, unknown>> {
+  const response = await sendRequest(`${url}/mcp`, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      ...(protocolVersion === undefined ? {} : { "mcp-protocol-version": protocolVersion }),
+    },
+    body: JSON.stringify(message),
+  });
+
+  expect(response.statusCode).toBe(200);
+  const payload = parseMcpResponse(response);
+  expect(payload.error).toBeUndefined();
+  return payload;
 }
 
 describe("stateless HTTP transport", () => {
@@ -53,6 +99,7 @@ describe("stateless HTTP transport", () => {
     const config = parseConfig({
       NODE_ENV: "test",
       PORT: String(port),
+      LOG_LEVEL: "error",
       ...overrides,
     });
     const server = createHttpServer(config);
@@ -64,7 +111,7 @@ describe("stateless HTTP transport", () => {
     return { server, url: `http://127.0.0.1:${port}`, port };
   }
 
-  it("serves a health response without exposing internal runtime details", async () => {
+  it("serves a minimal liveness response", async () => {
     const { url } = await startServer();
     const response = await sendRequest(`${url}/healthz`);
 
@@ -72,14 +119,23 @@ describe("stateless HTTP transport", () => {
     expect(JSON.parse(response.body) as unknown).toEqual({ status: "ok", service: "quanti-fi" });
   });
 
-  it("accepts a configured Origin using hostname-based Node middleware validation", async () => {
-    const { url, port } = await startServer();
-    const response = await sendRequest(`${url}/healthz`, {
-      headers: { origin: `http://127.0.0.1:${port}` },
-    });
+  it("serves readiness only while the listener is accepting work", async () => {
+    const { server, url } = await startServer();
+    const ready = await sendRequest(`${url}/readyz`);
 
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body) as unknown).toEqual({ status: "ok", service: "quanti-fi" });
+    expect(ready.statusCode).toBe(200);
+    expect(JSON.parse(ready.body) as unknown).toEqual({ status: "ready", service: "quanti-fi" });
+
+    markHttpServerDraining(server);
+    const draining = await sendRequest(`${url}/readyz`);
+    expect(draining.statusCode).toBe(503);
+    expect(JSON.parse(draining.body) as unknown).toEqual({ status: "not_ready", service: "quanti-fi" });
+
+    // Probe paths intentionally bypass Host/Origin guards and expose no internals.
+    const health = await sendRequest(`${url}/healthz`, {
+      headers: { host: "untrusted-probe.example" },
+    });
+    expect(health.statusCode).toBe(200);
   });
 
   it("accepts exact configured Host and Origin values at the Streamable HTTP transport", async () => {
@@ -107,18 +163,18 @@ describe("stateless HTTP transport", () => {
     expect(JSON.parse(response.body) as unknown).toEqual({ error: "NOT_FOUND" });
   });
 
-  it("rejects disallowed Host headers", async () => {
+  it("rejects disallowed Host headers on MCP routes", async () => {
     const { url } = await startServer();
-    const response = await sendRequest(`${url}/healthz`, {
+    const response = await sendRequest(`${url}/mcp`, {
       headers: { host: "attacker.example" },
     });
 
     expect(response.statusCode).toBe(403);
   });
 
-  it("rejects disallowed Origin headers", async () => {
+  it("rejects disallowed Origin headers on MCP routes", async () => {
     const { url } = await startServer();
-    const response = await sendRequest(`${url}/healthz`, {
+    const response = await sendRequest(`${url}/mcp`, {
       headers: { origin: "https://attacker.example" },
     });
 
@@ -139,5 +195,50 @@ describe("stateless HTTP transport", () => {
 
     expect(response.statusCode).toBe(413);
     expect(JSON.parse(response.body) as unknown).toEqual({ error: "REQUEST_TOO_LARGE" });
+  });
+
+  it("completes MCP initialize, tools/list, and a discovery tool call across stateless requests", async () => {
+    const { url } = await startServer();
+    const initialized = await sendMcpMessage(url, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "quanti-fi-mcp-integration-test", version: "1.0.0" },
+      },
+    });
+    const initializeResult = initialized.result as Record<string, unknown>;
+    const protocolVersion = initializeResult.protocolVersion as string;
+    expect(protocolVersion).toBe("2025-06-18");
+
+    const listed = await sendMcpMessage(url, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/list",
+      params: {},
+    }, protocolVersion);
+    const listResult = listed.result as { tools?: Array<{ name: string }> };
+    expect(listResult.tools?.map((tool) => tool.name).sort()).toEqual([
+      "quanti_fi_calculate",
+      "quanti_fi_describe_formula",
+      "quanti_fi_get_info",
+      "quanti_fi_list_domains",
+      "quanti_fi_search_formulas",
+    ]);
+
+    const called = await sendMcpMessage(url, {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "quanti_fi_get_info",
+        arguments: {},
+      },
+    }, protocolVersion);
+    const callResult = called.result as { structuredContent?: Record<string, unknown> };
+    expect(callResult.structuredContent?.name).toBe("quanti-fi");
+    expect(callResult.structuredContent?.calculationExecutionAvailable).toBe(true);
   });
 });

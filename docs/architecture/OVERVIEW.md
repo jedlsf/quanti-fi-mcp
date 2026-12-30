@@ -46,8 +46,11 @@ Owns currency-bearing values. The money adapter transports exact minor-unit inte
 5. Compare descriptor aggregate compatibility, operation mapping, direct wire compatibility, public API identity, ordered required parameter names, and serialization metadata against the registration.
 6. Apply the registered validation policy. Pending validation is rejected by default; each allowed pending formula needs its own rationale and yields a disclosure notice.
 7. Parse formula inputs with the registered strict Zod schema.
-8. Call the statically imported QuantiFi operation.
-9. Normalize the result through the Phase 4 serializer and return validation status and result metadata.
+8. Acquire the process-wide execution gate.
+9. Spawn a fresh calculation child process with only the formula ID and normalized JSON inputs.
+10. The parent enforces a 2,500 ms deadline including child startup and IPC. A timeout or protocol failure terminates the worker.
+11. The worker resolves the formula through the statically imported default registry and calls the public QuantiFi operation.
+12. The parent validates the exact worker response envelope, enforces the aggregate 128 KiB output limit, and returns the normalized result and validation status.
 
 ## Phase 5 execution set
 
@@ -55,11 +58,31 @@ The default registry contains four low-cost scalar BasicFinance operations: CAGR
 
 ## Resource and isolation boundaries
 
-Calculation input size is limited to 16 KiB; concurrent calculations are limited to four; elapsed execution time is measured against a 2,500 ms budget after synchronous SDK work returns; results use the bounded serializer. The elapsed check does not interrupt synchronous CPU work. Expensive operations are excluded until a later phase adds worker/process isolation.
+- HTTP request body: configured default 65,536 bytes, enforced before JSON parsing.
+- Normalized calculation input: 16,384 bytes.
+- Concurrent calculations: four per Node process through one shared gate.
+- Calculation worker deadline: 2,500 ms, parent-enforced and preemptive.
+- Aggregate serialized calculation output: 131,072 bytes.
+- Worker V8 old-space: 64 MiB, not a total RSS/native-memory cap.
+- HTTP Host/Origin allowlists, timeouts, and direct-peer rate limiting.
+- Cloud Run staging adds container CPU/memory limits, request concurrency, max-instance controls, and platform probes.
 
 ## Stateless runtime
 
-Each HTTP request uses a fresh sessionless MCP server/transport pair. Local stdio is a long-lived process transport. No database, implicit session, saved history, calculation request, or ledger mutation exists.
+Each HTTP POST uses a fresh sessionless MCP server/transport pair. Application services and the process-wide execution gate are created once per HTTP listener and reused across requests. Local stdio uses a long-lived process transport. No database, implicit HTTP session, saved history, calculation request, or ledger mutation exists.
+
+## Health, readiness and shutdown
+
+- GET /healthz is a minimal liveness endpoint.
+- GET /readyz reports ready only after the listener starts and becomes not-ready when shutdown begins.
+- Both probe endpoints intentionally bypass Host/Origin validation and disclose no internal data.
+- MCP/application routes retain Host/Origin validation.
+- HTTP completion logs use an allowlisted field set and omit all payloads and credentials.
+- SIGINT/SIGTERM marks the instance not-ready, stops new connections, closes idle sockets, drains in-flight requests, and force-closes remaining connections after eight seconds.
+
+## Hosted deployment
+
+The Phase 8 deployment target is a private, IAM-authenticated Cloud Run service. The staging baseline is one vCPU, 1 GiB memory, concurrency four, zero minimum and five maximum instances, and a 60-second request timeout. A startup probe calls /readyz and a liveness probe calls /healthz. No unauthenticated public access is enabled in this phase.
 
 ## Non-goals
 
@@ -67,4 +90,4 @@ Live prices, brokerage, trading, custody, payment processing, accounting ledgers
 
 ## Quality attributes
 
-Correctness through QuantiFi metadata and direct SDK calls, contract safety through schema/version checks, bounded transport and calculation inputs, privacy through statelessness, and extensibility through application-owned ports and adapters.
+Correctness through QuantiFi metadata and direct SDK calls, contract safety through schema/version checks, bounded transport and calculation inputs, fault isolation through terminable workers, privacy through statelessness and safe logging, and extensibility through application-owned ports and adapters.
