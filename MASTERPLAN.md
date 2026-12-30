@@ -23,7 +23,7 @@ ChatGPT provides the conversational interface and reasoning. QuantiFi owns formu
 - Phases 0–3: merged and implemented.
 - Phase 4: adapter and registry foundation merged in PR #3. Verification remains pending; see docs/verification/PHASE_4_VERIFICATION.md.
 - Phase 5: calculation tool and typed execution merged in PR #4. Verification remains pending.
-- Phase 6: isolated child-process execution, hard deadlines, shared admission control, output limits, and adversarial tests are prepared on the Phase 6 branch. Verification remains pending; see docs/verification/PHASE_6_VERIFICATION.md.
+- Phase 6: open PR #5 adds isolated child-process execution, hard deadlines, shared admission control, output limits, and adversarial tests. Verification remains pending; see docs/verification/PHASE_6_VERIFICATION.md.
 - Phases 7–9: protocol-level tests, deployment, and public release remain planned.
 
 ## Current capabilities

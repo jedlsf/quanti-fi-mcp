@@ -8,7 +8,7 @@
 | 3 | Catalogue adapter, compatibility checks and discovery | Complete — merged PR #2 |
 | 4 | Precision-safe adapters and explicit executor registry foundation | Implementation merged — verification pending |
 | 5 | Calculation tool and typed execution | Merged PR #4 — verification pending |
-| 6 | Security hardening, resource isolation and adversarial coverage | Implementation branch prepared — verification pending |
+| 6 | Security hardening, resource isolation and adversarial coverage | Open PR #5 — verification pending |
 | 7 | Protocol-level end-to-end tests and developer documentation | Planned |
 | 8 | Cloud Run container and staging deployment | Planned |
 | 9 | Public ChatGPT connection and release | Planned |
