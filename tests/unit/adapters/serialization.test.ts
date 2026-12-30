@@ -83,9 +83,25 @@ describe("MCP result serialization", () => {
     expect(() => serializeMcpResult(manyNodes)).toThrow();
   });
 
-  it("rejects sparse arrays instead of converting holes to null", () => {
+  it("rejects sparse arrays and hidden array properties", () => {
     const sparse = new Array(2);
     sparse[1] = "present";
     expect(() => serializeMcpResult(sparse)).toThrow();
+
+    const hidden = [1];
+    Object.defineProperty(hidden, "extra", { value: "hidden" });
+    expect(() => serializeMcpResult(hidden)).toThrow();
+  });
+
+  it("rejects non-enumerable object properties instead of silently dropping them", () => {
+    const value = { visible: "kept" };
+    Object.defineProperty(value, "hidden", { value: "not dropped" });
+    expect(() => serializeMcpResult(value)).toThrow();
+  });
+
+  it("rejects Date instances with additional own properties", () => {
+    const value = new Date("2024-01-01T00:00:00.000Z");
+    Object.defineProperty(value, "hidden", { value: "not dropped" });
+    expect(() => serializeMcpResult(value)).toThrow();
   });
 });
