@@ -15,9 +15,9 @@ quanti-fi-mcp/
 ├── skills/quanti-fi-assistant/SKILL.md
 ├── src/
 │   ├── adapters/
-│   │   ├── money/README.md
-│   │   ├── quanti-fi/catalog.ts
-│   │   └── serialization/README.md
+│   │   ├── money/index.ts + README.md
+│   │   ├── quanti-fi/catalog.ts + values.ts + README.md
+│   │   └── serialization/index.ts + README.md
 │   ├── application/
 │   │   ├── catalog/catalog-port.ts
 │   │   ├── catalog/catalog-service.ts
@@ -29,7 +29,7 @@ quanti-fi-mcp/
 │   │   ├── errors/
 │   │   └── types/
 │   ├── observability/
-│   ├── registry/
+│   ├── registry/executor-registry.ts + README.md
 │   ├── security/
 │   │   ├── rate-limiter.ts
 │   │   └── request-body.ts
@@ -47,6 +47,8 @@ quanti-fi-mcp/
     ├── integration/http-transport.test.ts
     ├── security/
     └── unit/
+        ├── adapters/
+        ├── registry/
         ├── application/catalog/catalog-service.test.ts
         ├── config/env.test.ts
         ├── core/errors/
@@ -61,12 +63,12 @@ quanti-fi-mcp/
 | core/types | Transport-neutral JSON and shared primitive types. |
 | core/errors | Stable integration errors. |
 | config | Runtime configuration and package/catalogue contract versions. |
-| adapters/quanti-fi | The only layer that imports public QuantiFi package exports. |
-| adapters/money | Future MajikMoney construction and serialization. |
-| adapters/serialization | Future JSON-safe financial and numeric result conversion. |
+| adapters/quanti-fi | The only layer that imports public QuantiFi package exports; owns catalogue and Decimal/date/unit/quantity adapters. |
+| adapters/money | The only layer that imports MajikMoney and owns exact minor-unit conversion. |
+| adapters/serialization | Bounded recursive JSON-safe result conversion and BigInt wire handling. |
 | application/catalog | Application-owned catalogue port, compatibility checks and read-only discovery use cases. |
 | application/services | Future calculation workflows. |
-| registry | Future explicit typed formula-ID-to-executor registry; never a second catalogue. |
+| registry | Explicit typed formula-ID-to-executor registry; empty by default and never a second catalogue. |
 | server/tools | MCP schemas and thin tool handlers. |
 | server/transport | Stateless Streamable HTTP and local stdio lifecycle. |
 | security | Request-body limits, Host/Origin guards, rate controls and future execution limits. |
@@ -77,6 +79,6 @@ quanti-fi-mcp/
 | tests/security | Limits, redaction and abuse controls. |
 | tests/adversarial | Hostile-input regression cases. |
 
-Dependency direction: transport → tools → application → ports/adapters → public QuantiFi catalogue API. Core types and errors remain independent. Only `src/adapters/quanti-fi` may import QuantiFi. No internal QuantiFi imports.
+Dependency direction: transport → tools → application → ports/adapters → public QuantiFi catalogue API. Core types and errors remain independent. Only `src/adapters/quanti-fi` may import QuantiFi; only `src/adapters/money` may import MajikMoney; only `src/adapters/serialization` owns generic JSON result serialization. No internal QuantiFi imports.
 
 Planned folders without implementations remain clearly marked by README or `.gitkeep`; they do not imply executable behavior.

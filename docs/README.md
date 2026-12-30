@@ -13,6 +13,7 @@
 - adr/0001-mcp-sdk-v2-streamable-http.md
 - adr/0002-quanti-fi-source-of-truth.md
 - adr/0003-stateless-precision-safe-boundary.md
+- adr/0005-precision-safe-wire-adapters.md
 
 ## Project plan
 - superpowers/specs/2026-12-30-quanti-fi-mcp-design.md
@@ -21,3 +22,8 @@
 - superpowers/plans/2026-12-30-mcp-sdk-catalogue-discovery.md
 
 See root README.md, API_REFERENCE.md, AGENTS.md, MASTERPLAN.md and ROADMAP.md.
+
+
+## Phase 4 design and plan
+- superpowers/specs/2026-12-30-phase-4-precision-safe-adapters-design.md
+- superpowers/plans/2026-12-30-phase-4-precision-safe-adapters.md

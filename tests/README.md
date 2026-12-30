@@ -2,11 +2,13 @@
 
 Vitest is the required runner.
 
-- `unit`: deterministic configuration, application, rate-limiter, body-parser and MCP registration tests.
-- `contract`: verifies the installed QuantiFi 0.2.0 catalogue schema, domain counts, stable IDs, and public lookup behavior.
-- `integration`: exercises the Node HTTP transport, health route, Host/Origin checks and request boundaries.
-- `security`: request budgets, rate controls, and redaction.
-- `adversarial`: malformed and hostile-input regression cases.
-- `fixtures`: deterministic synthetic metadata only.
+- unit: configuration, application services, security limits, tool registration, MajikMoney/QuantiFi wire adapters, recursive serialization, and static executor-registry behavior.
+- contract: verifies the installed QuantiFi 0.2.0 catalogue schema, domain counts, stable IDs, and public lookup behavior.
+- integration: exercises the Node HTTP transport, health route, Host/Origin checks and request boundaries.
+- security: limits, rate controls, redaction and hostile payload handling.
+- adversarial: malformed payloads, oversized chunked bodies, schema drift and hostile-input regression cases.
+- fixtures: deterministic synthetic metadata and non-sensitive fixtures.
 
-The discovery phase does not execute financial calculations and therefore does not claim formula parity. Add direct-SDK parity and precision-wire tests with the future explicit executor registry.
+Wire tests cover large Decimal and money values, canonical BigInt strings, date/time validation, affine units, structured JSON, cycles, unknown classes and serialization budgets. The registry tests verify explicit registration and exact lookup only. Phase 4 deliberately registers no production formula executors and exposes no calculation MCP tool.
+
+Future calculation tests must include direct QuantiFi SDK parity for every registered operation. Do not duplicate QuantiFi formula implementation tests.

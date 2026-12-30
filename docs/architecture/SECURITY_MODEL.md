@@ -2,7 +2,7 @@
 
 ## Threats
 
-Every HTTP request is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, and internal error leakage. Future calculation execution adds numerical resource exhaustion, huge Decimal/BigInt inputs, arbitrary method selection, and malformed nested structures.
+Every HTTP request is untrusted. Threats include oversized or chunked payloads, malformed JSON, Host/Origin spoofing, excessive request rates, bounded-map exhaustion, protocol misuse, dependency compromise, and internal error leakage. Future calculation execution adds numerical resource exhaustion, formula-specific malformed inputs, arbitrary method selection, and expensive nested structures.
 
 ## Invariants
 
@@ -40,9 +40,17 @@ Every HTTP request is untrusted. Threats include oversized or chunked payloads, 
 - Only implemented formula descriptors are exposed; validation status is returned unchanged.
 - Formula execution, arbitrary imports, expression evaluation, and CLI process spawning are absent.
 
-### Future numeric adapters
+### Precision-safe adapters
 
-Decimal strings remain exact, BigInt length is checked before parsing, dates and unit IDs are explicit, MajikMoney enforces currency semantics, and no implicit FX or policy selection occurs. These controls must be implemented and tested before calculation execution is enabled.
+- Decimal is accepted and emitted as a bounded string through QuantiFi's isolated Decimal context; JavaScript number is not used for financial values.
+- MajikMoney uses an explicit currency code and integer minor-unit string, with currency validation through its public currency table.
+- BigInt is a canonical bounded base-10 string.
+- DateOnly is validated as a real calendar day; date-times require an explicit timezone and at most millisecond precision.
+- Unit and quantity wire values preserve their dimension, scale, offset, affine status and Decimal coefficients.
+- General result serialization is bounded by depth, node count, collection size and string length. Accessors, hidden properties, cycles, sparse arrays, unsupported instances and implicit coercion are rejected.
+- The typed executor registry is empty by default and populated only by trusted application code; catalogue metadata never creates executable handlers.
+
+No implicit FX, tax/accounting policy, jurisdiction or other financial assumption is selected. Phase 5 still requires formula-specific validators, reviewed executor registrations and direct-SDK parity before calculation execution is enabled.
 
 ### Operations
 

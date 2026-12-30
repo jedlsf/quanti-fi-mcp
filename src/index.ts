@@ -38,3 +38,41 @@ export {
   readJsonRequestBody,
 } from "./security/request-body.js";
 export { main } from "./main.js";
+
+/** Precision-safe value adapters and bounded MCP serialization. */
+export {
+  MAX_MONEY_AMOUNT_LENGTH,
+  deserializeMajikMoney,
+  isMajikMoney,
+  serializeMajikMoney,
+  type MajikMoneyWireValue,
+} from "./adapters/money/index.js";
+export {
+  deserializeDateOnly,
+  deserializeIsoDateTime,
+  deserializeQuantity,
+  deserializeQuantiFiDecimal,
+  deserializeUnitDefinition,
+  isQuantiFiDecimal,
+  serializeDateOnly,
+  serializeIsoDateTime,
+  serializeQuantity,
+  serializeQuantiFiDecimal,
+  serializeUnitDefinition,
+  type QuantityWireValue,
+  type UnitDefinitionWireValue,
+} from "./adapters/quanti-fi/values.js";
+export {
+  deserializeBigInt,
+  serializeBigInt,
+  serializeMcpResult,
+  SERIALIZATION_LIMITS,
+  MAX_BIGINT_STRING_LENGTH,
+} from "./adapters/serialization/index.js";
+export {
+  createFormulaExecutorRegistry,
+  createRegisteredFormulaExecutor,
+  type FormulaExecutorDefinition,
+  type FormulaExecutorRegistry,
+  type RegisteredFormulaExecutor,
+} from "./registry/executor-registry.js";
