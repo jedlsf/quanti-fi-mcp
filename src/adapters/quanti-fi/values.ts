@@ -367,8 +367,11 @@ function parseDimension(value: unknown): UnitDimension {
     throw invalidArgument("Unit dimension must be a plain object.");
   }
 
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    throw invalidArgument("Unit dimension cannot contain symbol-keyed properties.");
+  if (
+    Object.getOwnPropertySymbols(value).length > 0 ||
+    Reflect.ownKeys(value).length !== Object.keys(value).length
+  ) {
+    throw invalidArgument("Unit dimension cannot contain hidden or symbol-keyed properties.");
   }
 
   const dimension: Partial<Record<SIBaseDimension, number>> = {};
