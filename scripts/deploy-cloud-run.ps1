@@ -35,12 +35,12 @@ foreach ($executable in @("git", "docker", "gcloud", "node")) {
     }
 }
 
-$commitSha = (& git rev-parse --verify HEAD).Trim()
+$commitSha = ((& git rev-parse --verify HEAD | Out-String).Trim())
 if ($LASTEXITCODE -ne 0 -or $commitSha.Length -lt 12) {
     throw "Unable to determine the current Git commit."
 }
 
-$workingTree = (& git status --porcelain).Trim()
+$workingTree = ((& git status --porcelain | Out-String).Trim())
 if ($LASTEXITCODE -ne 0) {
     throw "Unable to inspect the Git working tree."
 }
@@ -48,7 +48,7 @@ if ($workingTree.Length -gt 0) {
     throw "Deploy only from a clean, committed working tree. Commit or stash local changes first."
 }
 
-$activeAccount = (& gcloud auth list --filter="status:ACTIVE" --format="value(account)").Trim()
+$activeAccount = ((& gcloud auth list --filter="status:ACTIVE" --format="value(account)" | Out-String).Trim())
 if ($LASTEXITCODE -ne 0 -or $activeAccount.Length -eq 0) {
     throw "No active gcloud account is available. Run 'gcloud auth login' first."
 }
@@ -129,7 +129,7 @@ try {
         "--quiet"
     )
 
-    $serviceUrl = (& gcloud run services describe $Service --project $ProjectId --region $Region --format="value(status.url)").Trim()
+    $serviceUrl = ((& gcloud run services describe $Service --project $ProjectId --region $Region --format="value(status.url)" | Out-String).Trim())
     if ($LASTEXITCODE -ne 0 -or $serviceUrl.Length -eq 0) {
         throw "Unable to retrieve the deployed Cloud Run service URL."
     }
@@ -144,7 +144,7 @@ try {
     )
 
     if (-not $SkipSmokeTest) {
-        $identityToken = (& gcloud auth print-identity-token "--audiences=$serviceUrl").Trim()
+        $identityToken = ((& gcloud auth print-identity-token "--audiences=$serviceUrl" | Out-String).Trim())
         if ($LASTEXITCODE -ne 0 -or $identityToken.Length -eq 0) {
             throw "Unable to obtain an identity token for the private staging service."
         }

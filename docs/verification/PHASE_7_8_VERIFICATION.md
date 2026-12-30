@@ -106,7 +106,7 @@ Prerequisites include a Google Cloud project with billing, enabled Cloud Run and
 Deploy:
 
 ~~~powershell
-.scriptsdeploy-cloud-run.ps1 -ProjectId <project-id> -Region <region>
+.\scripts\deploy-cloud-run.ps1 -ProjectId <project-id> -Region <region>
 ~~~
 
 Record:
