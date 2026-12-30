@@ -50,4 +50,24 @@ describe("MajikMoney wire adapter", () => {
       })).toThrow();
     }
   });
+
+  it("rejects accessor-backed and non-enumerable wire fields", () => {
+    const accessor = {
+      __type: "MajikMoney",
+      currency: "USD",
+    };
+    Object.defineProperty(accessor, "amount", {
+      enumerable: true,
+      get: () => "100",
+    });
+    expect(() => deserializeMajikMoney(accessor)).toThrow();
+
+    const hidden = {
+      __type: "MajikMoney",
+      amount: "100",
+      currency: "USD",
+    };
+    Object.defineProperty(hidden, "extra", { value: "hidden" });
+    expect(() => deserializeMajikMoney(hidden)).toThrow();
+  });
 });
