@@ -26,7 +26,7 @@ Owns formula definitions, stable formula metadata, domain taxonomy, input/output
 
 ### MajikMoney
 
-Owns currency-bearing values for future calculation execution. The discovery phase does not accept or convert money inputs.
+Owns currency-bearing values. The Phase 4 money adapter uses the public MajikMoney API and transports exact minor-unit integer strings with explicit currency codes. No major-unit number conversion or implicit FX conversion is performed.
 
 ## Implemented discovery lifecycle
 
@@ -39,9 +39,13 @@ Owns currency-bearing values for future calculation execution. The discovery pha
 7. Preserve upstream validation status without inference.
 8. Return MCP structured content and concise text without persisting inputs or outputs.
 
+## Phase 4 typed adapter foundation
+
+The current adapter foundation provides lossless QuantiFi Decimal, DateOnly, ISO date-time, UnitDefinition and Quantity conversion; MajikMoney minor-unit conversion; canonical BigInt conversion; and bounded recursive JSON serialization. Supported structured models remain plain JSON values. A static typed executor registry accepts only explicit parser/handler wrappers, validates unique IDs, and uses exact Map lookup. It is empty by default and is never generated from formula catalogue metadata.
+
 ## Future calculation lifecycle
 
-A separate future phase may validate a formula-specific input schema, resolve an exact formula ID through a static typed executor registry, hydrate lossless Decimal/MajikMoney/BigInt/date/unit values, invoke one documented QuantiFi public method, and serialize the result. It must not use reflection, a user-selected import path, arbitrary property dispatch, or the Commander CLI.
+Phase 5 may validate a formula-specific input schema, register an exact formula ID against one documented QuantiFi public operation, hydrate its supported values through the Phase 4 adapters, invoke the static handler, and serialize the result. Calculation execution remains unavailable through MCP until direct-SDK parity tests, unvalidated-formula policy, and execution budgets are complete. It must not use reflection, a user-selected import path, arbitrary property dispatch, or the Commander CLI.
 
 ## Stateless runtime
 
