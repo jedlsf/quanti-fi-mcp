@@ -395,6 +395,7 @@ function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): 
   const actual = Object.keys(value);
   return (
     Object.getOwnPropertySymbols(value).length === 0 &&
+    Reflect.ownKeys(value).length === keys.length &&
     actual.length === keys.length &&
     keys.every((key) => Object.hasOwn(value, key))
   );
