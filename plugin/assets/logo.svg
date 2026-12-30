@@ -1,7 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">QuantiFi</title>
-  <rect width="512" height="512" rx="112" fill="#172235"/>
-  <circle cx="256" cy="244" r="143" fill="none" stroke="#F59E0B" stroke-width="48"/>
-  <path d="M330 327 408 405" fill="none" stroke="#F8EEE2" stroke-width="48" stroke-linecap="round"/>
-  <path d="M170 250h62l28-58 34 112 26-54h30" fill="none" stroke="#F8EEE2" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <desc id="desc">Letter Q logo for the QuantiFi math library with plus, minus, multiply, and divide symbols in a 2x2 grid inside the core.</desc>
+
+  <defs>
+    <linearGradient id="qf-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f38e12" />
+      <stop offset="100%" stop-color="#d86f00" />
+    </linearGradient>
+    <clipPath id="qf-core-clip">
+      <circle cx="252" cy="240" r="118" />
+    </clipPath>
+  </defs>
+
+  
+  <rect width="512" height="512" rx="112" fill="url(#qf-bg)" />
+
+  
+  <g fill="none" stroke="#f8eee2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="252" cy="240" r="138" stroke-width="46" />
+    <path d="M322 320 L406 404" stroke-width="48" />
+
+  </g>
+
+  
+  <g clip-path="url(#qf-core-clip)" fill="none" stroke="#f8eee2" stroke-linecap="round" stroke-linejoin="round">
+    
+
+    
+    <g transform="translate(212 198)" stroke-width="15">
+      <path d="M-21 0 H21" />
+      <path d="M0 -21 V21" />
+    </g>
+
+    
+    <g transform="translate(292 198)" stroke-width="15">
+      <path d="M-21 0 H21" />
+    </g>
+
+    
+    <g transform="translate(212 282)" stroke-width="15">
+      <path d="M-17 -17 L17 17" />
+      <path d="M17 -17 L-17 17" />
+    </g>
+
+    
+    <g transform="translate(292 282)" stroke-width="15">
+      <path d="M-16 20 L16 -20" />
+      <circle cx="-18" cy="-10" r="4.5" fill="#f8eee2" stroke="none" />
+      <circle cx="18" cy="10" r="4.5" fill="#f8eee2" stroke="none" />
+    </g>
+  </g>
 </svg>
