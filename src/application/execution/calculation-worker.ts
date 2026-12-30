@@ -1,7 +1,9 @@
+import { Buffer } from "node:buffer";
 import { serializeMcpResult } from "../../adapters/serialization/index.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 import type { JsonObject } from "../../core/types/json.js";
 import { createDefaultFormulaExecutorRegistry } from "./default-executors.js";
+import { CALCULATION_LIMITS } from "./execution-limits.js";
 
 interface WorkerRequest {
   readonly formulaId: string;
@@ -50,7 +52,12 @@ async function executeRequest(message: unknown): Promise<WorkerResponse> {
 
   try {
     const rawResult = await executor.execute(request.inputs);
-    return { ok: true, result: serializeMcpResult(rawResult) };
+    const result = serializeMcpResult(rawResult);
+    const outputBytes = Buffer.byteLength(JSON.stringify(result), "utf8");
+    if (outputBytes > CALCULATION_LIMITS.maximumOutputBytes) {
+      return { ok: false, code: "RESOURCE_LIMIT_EXCEEDED" };
+    }
+    return { ok: true, result };
   } catch (error) {
     if (error instanceof QuantiFiMcpError) {
       const safeCodes = new Set([

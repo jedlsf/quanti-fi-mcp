@@ -121,7 +121,7 @@ function runWorker(
       clearTimeout(timer);
       child.off("message", onMessage);
       child.off("error", onError);
-      child.off("exit", onExit);
+      child.off("close", onClose);
       if (error !== undefined) reject(error);
       else if (result !== undefined) resolve(result);
       else reject(dependencyError());
@@ -150,7 +150,9 @@ function runWorker(
       terminate(dependencyError());
     };
 
-    const onExit = (code: number | null): void => {
+    // "close" also follows spawn failures; relying on "exit" alone can leave a
+    // rejected-to-spawn child promise pending until the hard deadline.
+    const onClose = (code: number | null): void => {
       if (failure !== undefined) {
         finish(failure);
         return;
@@ -183,7 +185,7 @@ function runWorker(
 
     child.once("message", onMessage);
     child.once("error", onError);
-    child.once("exit", onExit);
+    child.once("close", onClose);
 
     try {
       child.send(request, (error) => {

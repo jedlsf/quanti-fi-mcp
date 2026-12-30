@@ -55,4 +55,16 @@ describe("isolated calculation process boundary", () => {
       message: "The calculation result exceeded the IPC output limit.",
     });
   });
+
+  it("settles promptly when the child process cannot be started", async () => {
+    const runner = createCalculationProcessRunner({
+      workerPath: workerPath + ".missing",
+      timeoutMs: 2_000,
+    });
+
+    await expect(runner.execute("TEST.ECHO", {})).rejects.toMatchObject({
+      code: "DEPENDENCY_ERROR",
+      message: "The isolated QuantiFi calculation could not be completed.",
+    });
+  });
 });
