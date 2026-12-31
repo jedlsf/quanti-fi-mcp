@@ -1,7 +1,6 @@
 import type {
   CatalogFormulaDescriptor,
   CatalogOperationDescriptor,
-  CatalogParameterDescriptor,
   CatalogTypeDescriptor,
 } from "./catalog-port.js";
 
