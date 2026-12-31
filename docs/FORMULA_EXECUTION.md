@@ -37,7 +37,8 @@ The generated file is ignored by Git because it is reproducible from the exact i
 | DateOnly | \`YYYY-MM-DD\` string |
 | Date | Timezone-qualified ISO 8601 timestamp |
 | String/number enum | Exact declared enum value |
-| Arrays and tuples | Bounded JSON arrays using the declared element schema |
+| Arrays | Bounded JSON arrays using the declared element schema |
+| Heterogeneous tuples / overlapping unions | Excluded when the upstream catalogue does not preserve positional or discriminating type information |
 | Structured objects | Bounded JSON objects with declared fields; unknown fields rejected |
 | JSON-compatible records | Bounded plain JSON data, without prototypes, accessors, or executable values |
 
