@@ -191,7 +191,7 @@ export function createCatalogService(
 
       // The upstream catalogue performs literal substring search. If a natural-language
       // phrase has no exact hit, search its distinct terms and merge the matching IDs.
-      const terms = [...new Set(query.toLocaleLowerCase("en").match(/[a-z0-9]+/g) ?? [])];
+      const terms = [...new Set(query.toLocaleLowerCase("en").match(/[a-z0-9]+/g) ?? [])].filter((term) => term.length >= 2);
       if (terms.length < 2) return exactMatches;
 
       const matches = new Map<string, CatalogFormulaDescriptor>();
