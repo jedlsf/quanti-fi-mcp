@@ -28,8 +28,8 @@ export interface CreateMcpServerOptions {
 }
 
 /**
- * Creates an MCP server with four read-only discovery tools and one curated calculation tool.
- * No dynamic SDK dispatch, reflection, or catalogue-generated executor is registered.
+ * Creates an MCP server with four read-only discovery tools and the generated static calculation tool.
+ * SDK operation calls are statically imported at build time; runtime requests cannot select modules or members.
  * @param options Optional catalogue, registry, and service overrides for composition and testing.
  * @returns A configured MCP server instance.
  */

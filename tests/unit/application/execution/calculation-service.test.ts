@@ -20,8 +20,8 @@ function createService(
 ) {
   const registry = createDefaultFormulaExecutorRegistry();
   const localRunner: CalculationRunner = runner ?? {
-    execute: async (formulaId, inputs): Promise<JsonValue> => {
-      const executor = registry.get(formulaId);
+    execute: async (formulaId, inputs, operationId): Promise<JsonValue> => {
+      const executor = registry.get(formulaId, operationId);
       if (executor === undefined) {
         throw new Error("Test runner received an unregistered formula.");
       }
@@ -95,11 +95,43 @@ describe("calculation service direct QuantiFi parity", () => {
     })).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
   });
 
-  it("keeps unregistered formulas discovery-only", async () => {
+  it("registers the original BasicFinance operations through the generated SDK catalogue", () => {
+    const registry = createDefaultFormulaExecutorRegistry();
+
+    for (const formulaId of [
+      "BF.CAGR",
+      "BF.PERCENTAGE_CHANGE",
+      "BF.RATIO",
+      "BF.DISCOUNT_FACTOR",
+    ]) {
+      expect(registry.listOperations(formulaId)).toHaveLength(1);
+    }
+
+    expect(registry.listOperations().length).toBeGreaterThan(4);
+    expect(registry.listFormulaIds().length).toBeGreaterThan(0);
+  });
+
+  it("requires operationId when a formula has multiple registered operations", async () => {
+    const registry = createDefaultFormulaExecutorRegistry();
+    const groupedFormula = registry.listFormulaIds().find((formulaId) => (
+      registry.listOperations(formulaId).length > 1
+    ));
+    if (groupedFormula === undefined) return;
+
     await expect(createService().calculate({
-      formulaId: "TVM.NPV.PERIODIC",
+      formulaId: groupedFormula,
       inputs: {},
-    })).rejects.toMatchObject({ code: "FORMULA_NOT_EXECUTABLE" });
+    })).rejects.toMatchObject({
+      code: "FORMULA_NOT_EXECUTABLE",
+      message: "This formula maps to multiple executable SDK operations. Supply operationId from the formula descriptor.",
+    });
+  });
+
+  it("rejects formula IDs that do not exist in the upstream catalogue", async () => {
+    await expect(createService().calculate({
+      formulaId: "UNKNOWN.NOT_A_QUANTIFI_FORMULA",
+      inputs: {},
+    })).rejects.toMatchObject({ code: "FORMULA_NOT_FOUND" });
   });
 
   it("rejects normalized input envelopes above the byte budget before execution", async () => {
@@ -159,21 +191,32 @@ describe("calculation service direct QuantiFi parity", () => {
     await expect(Promise.all(active)).resolves.toHaveLength(4);
   });
 
-  it("requires an explicit pending-validation opt-in for each registered formula", async () => {
+  it("requires an explicit pending-validation opt-in for each registered operation", async () => {
+    const catalog = createQuantiFiCatalogAdapter();
+    const descriptor = catalog.getFormulaDescriptor("BF.CAGR");
+    const operation = descriptor?.operations.find((candidate) => (
+      candidate.publicApi.memberName === "cagr" &&
+      candidate.publicApi.memberKind === "static-method"
+    ));
+    expect(operation).toBeDefined();
+    if (operation === undefined) return;
+
     const executor = createRegisteredFormulaExecutor({
       formulaId: "BF.CAGR",
+      operationId: operation.operationId,
+      operationName: operation.name,
       publicApi: {
-        importPath: "@thezelijah/quanti-fi/basic-finance",
-        exportName: "BasicFinance",
-        memberName: "cagr",
+        importPath: operation.publicApi.importPath,
+        exportName: operation.publicApi.exportName,
+        memberName: operation.publicApi.memberName,
         memberKind: "static-method",
       },
-      inputParameterNames: ["beginningValue", "endingValue", "periods"],
+      inputParameterNames: operation.parameters.map((parameter) => parameter.name),
       parseInput: (value: unknown) => value,
       execute: () => "not executed",
     });
     const strictService = createCalculationService(
-      createQuantiFiCatalogAdapter(),
+      catalog,
       createFormulaExecutorRegistry([executor]),
       { execute: async () => "must not execute" },
       createCalculationExecutionGate(),
@@ -181,6 +224,7 @@ describe("calculation service direct QuantiFi parity", () => {
 
     await expect(strictService.calculate({
       formulaId: "BF.CAGR",
+      operationId: operation.operationId,
       inputs: { beginningValue: "100", endingValue: "150", periods: "3" },
     })).rejects.toMatchObject({ code: "FORMULA_NOT_VALIDATED" });
   });

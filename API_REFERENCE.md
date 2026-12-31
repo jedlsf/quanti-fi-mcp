@@ -1,6 +1,6 @@
 # API Reference
 
-This document describes the MCP tools, accepted inputs, responses, errors, HTTP endpoints, and developer-facing TypeScript exports.
+This document describes the MCP tools, accepted inputs, responses, error codes, transports, and developer-facing TypeScript exports.
 
 ## Server identity
 
@@ -15,59 +15,53 @@ This document describes the MCP tools, accepted inputs, responses, errors, HTTP 
 | Default MCP path | `/mcp` |
 | Local transport | stdio |
 
-The server fails during initialization when the installed QuantiFi catalogue schema is not exactly `1.0.0`.
+The server fails during initialization when the installed QuantiFi catalogue schema is not exactly \`1.0.0\`.
 
 ## MCP tools
 
-### `quanti_fi_get_info`
+### \`quanti_fi_get_info\`
 
-**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and supported capabilities.
+**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and available capabilities.
 
 **Input:** Empty object.
 
 The result includes `calculationExecutionAvailable`. It is true only when the composed server has at least one static formula executor.
 
-### `quanti_fi_list_domains`
+### \`quanti_fi_list_domains\`
 
 **Purpose:** List the upstream financial and mathematical domain taxonomy.
 
-**Inputs:**
-
 | Field | Type | Required | Default | Meaning |
 |---|---|---:|---:|---|
-| `includeFoundations` | boolean | No | `true` | Include mathematical and shared-foundation domains. |
-| `includeTaxCapability` | boolean | No | `true` | Include cross-cutting capability domains. |
+| \`includeFoundations\` | boolean | No | \`true\` | Include mathematical and shared-foundation domains. |
+| \`includeTaxCapability\` | boolean | No | \`true\` | Include cross-cutting capability domains. |
 
-Each item includes the upstream ID, name, category, summary, optional public import path, number of discoverable implemented formulas, and independently validated formula count.
+Each item includes the upstream ID, name, category, summary, optional public import path, number of implemented formula descriptors, and independently validated formula count.
 
-### `quanti_fi_search_formulas`
+### \`quanti_fi_search_formulas\`
 
 **Purpose:** Search formula metadata.
 
-**Inputs:**
-
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
-| `query` | string | Yes | 1–200 characters after trimming |
-| `domainId` | string | No | 1–64 characters when supplied |
+| \`query\` | string | Yes | 1–200 characters after trimming |
+| \`domainId\` | string | No | 1–64 characters when supplied |
 
 Search returns only descriptors whose upstream `implementationStatus` is `implemented`. It preserves the upstream `validationStatus`; an implemented formula is not necessarily validated.
 
-### `quanti_fi_describe_formula`
+### \`quanti_fi_describe_formula\`
 
 **Purpose:** Retrieve the canonical upstream descriptor for one formula.
 
-**Input:**
-
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
-| `formulaId` | string | Yes | 1–128 characters after trimming |
+| \`formulaId\` | string | Yes | 1–128 characters after trimming |
 
 The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; known descriptors that are not implemented return `FORMULA_NOT_IMPLEMENTED`.
 
-### `quanti_fi_calculate`
+### \`quanti_fi_calculate\`
 
-**Purpose:** Execute one formula that has been explicitly added to the trusted static registry.
+**Purpose:** Execute an implemented QuantiFi SDK operation included in the generated static allowlist.
 
 **Input shape:**
 
@@ -75,8 +69,8 @@ The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; kn
 {
   "formulaId": "BF.RATIO",
   "inputs": {
-    "numerator": "3",
-    "denominator": "2"
+    "numerator": "12",
+    "denominator": "4"
   }
 }
 ~~~
@@ -114,9 +108,9 @@ Every tool advertises explicit behavior hints to MCP clients:
 
 | Annotation | Value | Meaning |
 |---|---:|---|
-| `readOnlyHint` | `true` | Discovery and calculation do not change stored data or external systems. |
-| `destructiveHint` | `false` | The tools do not delete, overwrite, or mutate user data. |
-| `openWorldHint` | `false` | The tools use the bundled QuantiFi catalogue and local SDK operations; they do not query public networks or open-ended external entities. |
+| \`readOnlyHint\` | \`true\` | Discovery and calculation do not change stored data or external systems. |
+| \`destructiveHint\` | \`false\` | The tools do not delete, overwrite, or mutate user data. |
+| \`openWorldHint\` | \`false\` | The tools use the bundled QuantiFi catalogue and local SDK operations; they do not query public networks or open-ended external entities. |
 
 These are descriptive client hints, not security controls. The server still validates requests and enforces its own execution boundaries.
 
@@ -160,24 +154,15 @@ Each calculation runs in a fresh child process. The parent enforces the deadline
 
 | Method and path | Behavior |
 |---|---|
-| `POST /mcp` | Streamable HTTP MCP requests. |
-| `GET /mcp` | Streamable HTTP GET where supported by the MCP transport. |
-| `DELETE /mcp` | Session handling; the service itself is sessionless. |
-| `GET /healthz` | Minimal liveness response. |
-| `GET /readyz` | Readiness response; returns 503 after shutdown begins. |
+| \`POST /mcp\` | Streamable HTTP MCP requests. |
+| \`GET /mcp\` | Streamable HTTP GET where supported by the MCP transport. |
+| \`DELETE /mcp\` | Session handling; the service itself is sessionless. |
+| \`GET /healthz\` | Minimal liveness response. |
+| \`GET /readyz\` | Readiness response; returns 503 after shutdown begins. |
 
 The service creates a fresh MCP server and transport for each HTTP request while reusing application services and the process-wide calculation gate. Health and readiness endpoints bypass Host/Origin checks for platform probes and disclose only fixed status information. MCP and other application routes remain guarded.
 
-HTTP behavior:
-
-- Unknown routes return 404.
-- Oversized request bodies return 413.
-- Invalid Host or Origin values return 403.
-- Rate-limited peers return 429.
-- Ordinary HTTP responses include an opaque `x-request-id`.
-- Health/readiness probes are excluded from completion logs.
-
-Structured HTTP logs contain only severity, fixed service/message values, request ID, method, route class, status, and duration. They exclude request data, formula values, caller headers, cookies, remote IP addresses, and exception diagnostics.
+The HTTP transport does not implement user authentication. Use a trusted gateway or reverse proxy for HTTPS, authentication/authorization, network restriction, and shared edge rate limiting before exposing the service publicly. See [Remote HTTP deployment](docs/REMOTE_HTTP.md).
 
 ## Configuration
 
@@ -200,15 +185,15 @@ The rate limiter is in-memory and per process. By default it uses the direct soc
 
 ## TypeScript entrypoint
 
-The source entrypoint at `src/index.ts` exports the integration's developer-facing types and helpers. The repository package is not currently published to npm; these exports are available when working from the source tree or a built distribution.
+The source entrypoint at \`src/index.ts\` exports the integration's developer-facing types and helpers. The repository package is not currently published to npm; these exports are available when working from the source tree or a built distribution.
 
 The entrypoint includes:
 
-- Configuration and server factories: `parseConfig`, `createMcpServer`, `createHttpServer`, `listenHttpServer`, `startStdioServer`, and `main`.
-- Application services: `createCatalogService`, `createCalculationService`, and `createDefaultFormulaExecutorRegistry`.
-- Catalogue and execution contracts: `FormulaCatalogPort`, `CatalogService`, `CalculationService`, and related descriptor/result types.
+- Configuration and server factories: \`parseConfig\`, \`createMcpServer\`, \`createHttpServer\`, \`listenHttpServer\`, \`startStdioServer\`, and \`main\`.
+- Application services: \`createCatalogService\`, \`createCalculationService\`, and \`createDefaultFormulaExecutorRegistry\`.
+- Catalogue and execution contracts: \`FormulaCatalogPort\`, \`CatalogService\`, \`CalculationService\`, and related descriptor/result types.
 - Precision-safe adapters for MajikMoney, QuantiFi Decimal, dates, units, quantities, BigInt, and generic MCP results.
 - Security helpers for rate limiting and bounded JSON request parsing.
-- Stable integration error codes and `QuantiFiMcpError`.
+- Stable integration error codes and \`QuantiFiMcpError\`.
 
 See [Installation Guide](INSTALLATION_GUIDE.md) for copy-ready examples and [Architecture](docs/ARCHITECTURE.md) for component responsibilities.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MajikMoney } from "@thezelijah/majik-money";
 import { toDecimal } from "@thezelijah/quanti-fi/numeric";
+import { createQuantity, SI_UNITS } from "@thezelijah/quanti-fi/units";
+import { serializeQuantity, serializeUnitDefinition } from "../../../src/adapters/quanti-fi/values.js";
 import {
   deserializeBigInt,
   serializeBigInt,
@@ -27,6 +29,15 @@ describe("MCP result serialization", () => {
       bigint: "900719925474099312345",
       date: "2026-12-30T12:00:00.000Z",
       nested: [{ value: "kept" }],
+    });
+  });
+
+  it("serializes QuantiFi unit definitions and quantities through the generic result adapter", () => {
+    const unit = SI_UNITS.celsius;
+    const quantity = createQuantity({ value: "-12.34567890123456789", unit });
+    expect(serializeMcpResult({ unit, quantity })).toEqual({
+      unit: serializeUnitDefinition(unit),
+      quantity: serializeQuantity(quantity),
     });
   });
 
