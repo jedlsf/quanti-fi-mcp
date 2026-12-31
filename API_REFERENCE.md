@@ -77,16 +77,21 @@ The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; kn
 
 The top-level object is strict. `inputs` must be a plain JSON object. Each formula has its own strict input schema. Unknown fields, missing fields, JSON number values, non-decimal strings, and unsupported formula IDs are rejected.
 
-**Currently registered formulas:**
+The executable set is generated from the installed QuantiFi SDK catalogue during build; it is not a hard-coded list in this document. Use `quanti_fi_search_formulas` to discover implemented formula IDs and `quanti_fi_describe_formula` to retrieve the exact operation IDs, parameter names, wire types, and copyable request templates. When an exact multi-word search has no results, the MCP retries the individual query terms and merges their matches.
 
-| Formula ID | Static QuantiFi operation | Required input fields |
-|---|---|---|
-| `BF.CAGR` | `BasicFinance.cagr` | `beginningValue`, `endingValue`, `periods` |
-| `BF.PERCENTAGE_CHANGE` | `BasicFinance.percentageChange` | `previous`, `current` |
-| `BF.RATIO` | `BasicFinance.ratio` | `numerator`, `denominator` |
-| `BF.DISCOUNT_FACTOR` | `BasicFinance.discountFactor` | `ratePerPeriod`, `periods` |
+Every calculation request must use an exact formula ID. An `operationId`, when supplied, is a distinct identifier and must be copied in full from the descriptor; do not reuse the formula ID as the operation ID. It may be omitted when the formula has exactly one executable operation. The `inputs` object is keyed by the exact SDK parameter names. If the SDK method accepts one object parameter named `input`, send that object under `inputs.input`; do not flatten its properties into `inputs`.
 
-Every scalar input must be a decimal string. The handler calls a statically imported public QuantiFi SDK operation. Before running, the service checks that the upstream descriptor is implemented, uses direct compatibility and exact operation mapping, and still matches the registered API identity and ordered input parameters.
+MajikMoney inputs use this lossless wire value:
+
+~~~json
+{
+  "__type": "MajikMoney",
+  "amount": "10000",
+  "currency": "PHP"
+}
+~~~
+
+The amount is a canonical integer string in minor currency units; for example, PHP 100.00 is represented as `"10000"`. Decimal values are decimal strings. The MCP hydrates these values into the SDK's runtime types before invoking its statically imported public operation.
 
 **Successful result fields:**
 
@@ -98,9 +103,9 @@ Every scalar input must be a decimal string. The handler calls a statically impo
 | `validationNotice` | Present when independent validation is still pending. |
 | `result` | Bounded JSON-safe result. Decimal values are represented as strings. |
 
-All four current registrations have upstream `validationStatus: "pending"`. Each registration has a specific allow-pending rationale, and each successful response discloses that validation remains pending. This is not an independent validation claim.
+The SDK catalogue remains the source of truth for implementation and independent validation status. Every successful response preserves that status and includes a notice when validation is pending. A passing MCP calculation is not an independent validation claim.
 
-An implemented formula absent from the registry remains discovery-only and returns `FORMULA_NOT_EXECUTABLE` when a calculation is requested.
+An implemented formula absent from the generated executor registry remains discovery-only and returns `FORMULA_NOT_EXECUTABLE` when a calculation is requested.
 
 ## Tool behavior annotations
 
@@ -120,7 +125,7 @@ These are descriptive client hints, not security controls. The server still vali
 |---|---|
 | `INVALID_ARGUMENT` | The request does not match the accepted input contract. |
 | `CATALOG_SCHEMA_INCOMPATIBLE` | The installed upstream catalogue schema is unsupported. |
-| `FORMULA_NOT_FOUND` | The formula ID does not exist in the upstream catalogue. |
+| `FORMULA_NOT_FOUND` | The formula ID does not exist in the upstream catalogue; truncated IDs may include close canonical-ID suggestions. |
 | `FORMULA_NOT_IMPLEMENTED` | The formula exists but is not marked implemented. |
 | `FORMULA_NOT_EXECUTABLE` | The formula has no matching approved static executor. |
 | `FORMULA_NOT_VALIDATED` | The formula is pending validation and its registration does not permit execution. |
