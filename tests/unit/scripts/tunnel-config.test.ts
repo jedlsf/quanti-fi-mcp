@@ -32,12 +32,11 @@ describe("parseEnvFile", () => {
     });
   });
 
-  it("supports escaped characters in double-quoted values", () => {
-    expect(parseEnvFile('VALUE="first\\nsecond\\tvalue"')).toEqual({
-      VALUE: "first\nsecond\tvalue",
+  it("unescapes quotes while preserving Windows path separators", () => {
+    expect(parseEnvFile('VALUE="say \\"hello\\" and C:\\Tools\\tunnel-client.exe"')).toEqual({
+      VALUE: 'say "hello" and C:\\Tools\\tunnel-client.exe',
     });
   });
-
   it("rejects malformed lines with a source line number", () => {
     expect(() => parseEnvFile("GOOD=value\nnot-a-setting", "test.env"))
       .toThrow("test.env:2: expected KEY=value.");

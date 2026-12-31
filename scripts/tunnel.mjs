@@ -78,10 +78,7 @@ export function parseEnvFile(source, sourceName = ".env.tunnel") {
 
       value = value.slice(1, closingIndex);
       if (quote === '"') {
-        value = value.replace(/\\(["\\nrt])/gu, (_whole, escaped) => {
-          const escapes = { '"': '"', "\\": "\\", n: "\n", r: "\r", t: "\t" };
-          return escapes[escaped] ?? escaped;
-        });
+        value = value.replace(/\\(["\\])/gu, "$1");
       }
     } else {
       value = value.replace(/\s+#.*$/u, "").trim();
