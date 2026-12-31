@@ -8,7 +8,7 @@ describe("parseConfig", () => {
       nodeEnv: "development",
       port: 8_080,
       host: "127.0.0.1",
-      transport: "http",
+      transport: "stdio",
       endpointPath: "/mcp",
       allowedHosts: ["localhost:8080", "127.0.0.1:8080"],
       allowedOrigins: ["http://localhost:8080", "http://127.0.0.1:8080"],

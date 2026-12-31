@@ -13,16 +13,18 @@ Do not convert the private staging service into the public service. The public p
 
 ## Local HTTP server and Docker
 
-Build and run locally:
+The local application default is stdio. Select HTTP explicitly for endpoint or container testing:
 
 ~~~powershell
 npm ci
 npm run check
 npm run build
+$env:MCP_TRANSPORT = "http"
+$env:HOST = "127.0.0.1"
 npm start
 ~~~
 
-The local MCP endpoint is http://127.0.0.1:8080/mcp. Check the probes at /healthz and /readyz.
+The local HTTP MCP endpoint is http://127.0.0.1:8080/mcp. Check the probes at /healthz and /readyz. For desktop clients on the same machine, prefer the default stdio transport; see [ChatGPT Desktop local setup](CHATGPT_DESKTOP.md).
 
 Build and smoke-test the container:
 

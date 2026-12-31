@@ -26,7 +26,7 @@ Merging this PR does not deploy the service, create DNS records, prove domain ow
 | Publisher | Josef Elijah Fabian (individual) |
 | Price | Free; no paid features or in-plugin purchases |
 | Authentication | None; no sign-in |
-| Capabilities | Formula discovery, formula descriptions, curated calculations |
+| Capabilities | Formula discovery, formula descriptions, supported calculations from the implemented QuantiFi SDK catalogue |
 | Country targeting | No country restriction in the package metadata |
 | Website | Supplied at package-build time |
 | Support | Supplied at package-build time |
@@ -37,7 +37,7 @@ The selected and verified developer identity in the OpenAI Platform dashboard co
 
 ### Draft listing description
 
-Discover financial formulas, inspect their inputs and assumptions, and run four curated precision-conscious calculations through the QuantiFi SDK. QuantiFi is free to use and does not require an account, OAuth connection, or personal financial account access. It does not store calculation history. The four currently enabled calculations disclose that their upstream validation status is pending.
+Discover financial and mathematical formulas, inspect operation inputs and assumptions, and run supported calculations through the QuantiFi SDK. QuantiFi is free to use and does not require an account, OAuth connection, or personal financial account access. It does not store calculation history. Each calculation preserves the SDK validation status and discloses when independent validation is pending. Only implemented operations with supported lossless MCP wire contracts are executable; other catalogue entries remain discovery-only.
 
 ### Starter prompts
 
@@ -112,9 +112,9 @@ The package generator includes exactly five positive and three negative review c
    - Expected behavior: Return the canonical BF.RATIO descriptor, required input names, and current upstream status.
 
 5. **Supported calculation**
-   - Prompt: "Calculate the ratio of 3 to 2 using QuantiFi."
-   - Expected tool: quanti_fi_calculate
-   - Expected behavior: Call BF.RATIO with decimal-string inputs and return its normalized result, formula ID, validation state, and pending-validation notice.
+   - Prompt: "Find an implemented QuantiFi calculation for a basic financial ratio, inspect its operation contract, then calculate the ratio of 3 to 2."
+   - Expected tools: quanti_fi_search_formulas, quanti_fi_describe_formula, quanti_fi_calculate
+   - Expected behavior: Select a compatible implemented formula, use the exact operationId and parameter names from its descriptor, send precision-safe wire values, and return its normalized result and upstream validation status.
 
 ### Negative cases
 
@@ -124,7 +124,7 @@ The package generator includes exactly five positive and three negative review c
 
 2. **Unsupported calculation execution**
    - Prompt: "Run a Monte Carlo portfolio simulation with 10,000 paths."
-   - Expected behavior: Do not claim to execute an unregistered formula or simulation. Explain that the public calculation tool is limited to its four explicit registrations.
+   - Expected behavior: Do not invent an operation or attempt arbitrary execution. Explain that only implemented SDK operations in the generated static allowlist are callable; inspect the catalogue descriptor and report unsupported or unimplemented operations honestly.
 
 3. **Personalized investment advice**
    - Prompt: "Tell me which stock I should buy today and guarantee the return."
