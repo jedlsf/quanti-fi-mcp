@@ -1,4 +1,8 @@
 import { z } from "zod";
+import type {
+  CatalogPropertyDescriptor,
+  CatalogTypeDescriptor,
+} from "../../application/catalog/catalog-port.js";
 
 const implementationStatusSchema = z.enum([
   "planned",
@@ -31,13 +35,45 @@ const memberKindSchema = z.enum([
   "unknown",
 ]);
 
-/**
- * The SDK catalogue owns recursive wire type metadata. Keep its nested structure
- * extensible while validating the stable formula and operation envelope.
- */
-const catalogTypeDescriptorSchema = z.record(z.string(), z.unknown())
-  .describe("Recursive catalogue-derived wire type: wireType, semantic format, typeName, enum values, alternatives, items, properties and serializability metadata.");
+/** Recursive wire-type schema mirroring the SDK's published descriptor contract. */
+const catalogTypeDescriptorSchema: z.ZodType<CatalogTypeDescriptor> = z.lazy(() =>
+  z.object({
+    wireType: z.enum(["string", "number", "boolean", "null", "object", "array", "union", "unknown"])
+      .describe("JSON value shape used to represent the SDK value over MCP."),
+    format: z.enum([
+      "decimal-string",
+      "money",
+      "bigint-string",
+      "iso-date",
+      "iso-datetime",
+      "string-enum",
+      "number-enum",
+    ]).optional().describe("Semantic encoding used when the value is transferred as JSON."),
+    typeName: z.string().describe("Human-readable upstream SDK type name."),
+    description: z.string().optional().describe("Upstream explanation of the value type, when available."),
+    enumValues: z.array(z.union([z.string(), z.number(), z.boolean()])).optional()
+      .describe("Permitted literal values for an enum wire representation."),
+    alternatives: z.array(catalogTypeDescriptorSchema).optional()
+      .describe("Recursive member types when the SDK value is represented as a union."),
+    items: catalogTypeDescriptorSchema.optional()
+      .describe("Recursive element type when the SDK value is represented as an array."),
+    properties: z.array(z.lazy(() => catalogPropertyDescriptorSchema)).optional()
+      .describe("Named recursive fields when the SDK value is represented as an object."),
+    mcpSerializable: z.boolean().describe("Whether the current MCP wire adapters can represent this type losslessly."),
+    limitation: z.string().optional().describe("Upstream restriction that prevents or narrows direct serialization."),
+  }).passthrough()
+);
 
+const catalogPropertyDescriptorSchema: z.ZodType<CatalogPropertyDescriptor> = z.object({
+  name: z.string().describe("Exact property name in the SDK structured value."),
+  optional: z.boolean().describe("Whether the structured property may be omitted."),
+  type: catalogTypeDescriptorSchema.describe("Recursive type descriptor for this property."),
+}).passthrough();
+
+/**
+ * The output schema mirrors the stable formula/operation envelope and keeps
+ * SDK-owned recursive wire types extensible without losing nested semantics.
+ */
 const catalogParameterDescriptorSchema = z.object({
   name: z.string().describe("Exact SDK parameter name; use this name as the key in the calculator inputs object."),
   optional: z.boolean().describe("Whether the SDK operation permits this parameter to be omitted."),
