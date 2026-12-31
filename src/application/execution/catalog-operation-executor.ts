@@ -22,7 +22,7 @@ import {
 } from "../../registry/executor-registry.js";
 
 const PENDING_VALIDATION_RATIONALE =
-  "The operation is implemented and exposed by the upstream SDK catalogue. Independent validation remains pending and is disclosed in the calculation result.";
+  "The SDK marks this formula implemented and exposes an exact public operation. MCP verifies the static binding, parameter contract, lossless wire adapters, bounded worker execution, and discloses that independent formula validation remains pending; this is not an independent validation claim.";
 
 const INPUT_LIMITS = Object.freeze({
   maximumDepth: 32,
