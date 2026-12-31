@@ -35,6 +35,32 @@ describe("static formula executor registry", () => {
     await expect(registry.get("BF.CAGR")?.execute({ value: "ready" })).resolves.toBe("READY");
   });
 
+  it("supports multiple exact operation IDs under one formula ID", () => {
+    const first = createRegisteredFormulaExecutor({
+      formulaId: "BF.ROUNDING",
+      operationId: "BF.ROUNDING.FLOOR",
+      publicApi: { ...publicApi, memberName: "floor" },
+      inputParameterNames: ["value"],
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    });
+    const second = createRegisteredFormulaExecutor({
+      formulaId: "BF.ROUNDING",
+      operationId: "BF.ROUNDING.CEILING",
+      publicApi: { ...publicApi, memberName: "ceil" },
+      inputParameterNames: ["value"],
+      parseInput: (value: unknown) => value,
+      execute: (value: unknown) => value,
+    });
+    const registry = createFormulaExecutorRegistry([first, second]);
+
+    expect(registry.get("BF.ROUNDING")).toBeUndefined();
+    expect(registry.get("BF.ROUNDING", "BF.ROUNDING.FLOOR")).toBe(first);
+    expect(registry.get("BF.ROUNDING", "BF.ROUNDING.CEILING")).toBe(second);
+    expect(registry.listFormulaIds()).toEqual(["BF.ROUNDING"]);
+    expect(registry.listOperations("BF.ROUNDING")).toEqual([first, second]);
+  });
+
   it("starts empty and does not infer executors from formula descriptors", () => {
     const registry = createFormulaExecutorRegistry([]);
     expect(registry.listFormulaIds()).toEqual([]);

@@ -4,42 +4,15 @@
 ![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-43853D)
 ![MCP](https://img.shields.io/badge/Protocol-MCP-6B5CE7)
 
-**Discover financial formulas. Inspect their assumptions. Run a carefully limited set of calculations.**
+**Explore the QuantiFi formula catalogue and run supported SDK calculations — locally by default.**
 
-QuantiFi MCP connects the published [QuantiFi SDK](https://github.com/jedlsf/quanti-fi) to ChatGPT and other Model Context Protocol (MCP) clients. It provides formula discovery and a small, reviewed calculation interface.
+QuantiFi MCP connects the published [QuantiFi SDK](https://github.com/jedlsf/quanti-fi) to ChatGPT and other Model Context Protocol clients. It is an integration layer, not a second formula engine: QuantiFi owns the formulas, public API, implementation status, validation status, precision rules, and numerical behavior.
 
-This server is an integration layer, not a second formula engine. QuantiFi remains the source of truth for formula definitions, metadata, implementation and validation status, and numerical behavior.
+## Local-first by default
 
-## What it can do
+The default transport is **stdio**. An MCP desktop client launches QuantiFi MCP as a local process. No public URL, hosted endpoint, Majikah server, GCP project, database, or Redis instance is required.
 
-| Tool | What it does |
-|---|---|
-| `quanti_fi_get_info` | Shows server, SDK, catalogue, and calculation capability information. |
-| `quanti_fi_list_domains` | Lists available financial and mathematical areas. |
-| `quanti_fi_search_formulas` | Searches formula descriptions and metadata. |
-| `quanti_fi_describe_formula` | Explains one formula using its exact upstream descriptor. |
-| `quanti_fi_calculate` | Runs one calculation from the reviewed executor list. |
-
-### Calculations currently enabled
-
-Only these four formulas are registered for execution:
-
-| Formula ID | Operation | Required inputs |
-|---|---|---|
-| `BF.CAGR` | Compound annual growth rate | `beginningValue`, `endingValue`, `periods` |
-| `BF.PERCENTAGE_CHANGE` | Percentage change | `previous`, `current` |
-| `BF.RATIO` | Ratio | `numerator`, `denominator` |
-| `BF.DISCOUNT_FACTOR` | Discount factor | `ratePerPeriod`, `periods` |
-
-All scalar inputs must be decimal strings. JSON numbers are rejected to avoid silently changing precision.
-
-**Validation notice:** The four formulas currently have upstream `validationStatus: "pending"`. Their individual registrations explicitly allow execution with a documented rationale, and every successful calculation response discloses that independent validation remains pending. This project does not claim that these formulas are independently validated, audited, or certified.
-
-An implemented formula in the catalogue is not automatically executable. Only formulas with an explicit static registration can be run.
-
-## Run locally
-
-Requirements: Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`.
+Requirements: Node.js \`^22.12.0 || ^24.0.0 || >=26.0.0\`.
 
 ~~~powershell
 git clone https://github.com/jedlsf/quanti-fi-mcp.git
@@ -50,81 +23,73 @@ npm run build
 npm start
 ~~~
 
-By default, the HTTP server listens at:
+When launched by an MCP client, \`npm start\` speaks MCP over stdin/stdout and remains running for the lifetime of the client process. Do not start it in a separate terminal for the normal stdio workflow.
 
-~~~text
-http://127.0.0.1:8080/mcp
-~~~
+- [Connect QuantiFi to ChatGPT Desktop locally](docs/CHATGPT_DESKTOP.md)
+- [Installation and developer guide](INSTALLATION_GUIDE.md)
 
-Check the process:
+## Optional developer-owned HTTP endpoint
 
-~~~powershell
-Invoke-RestMethod http://127.0.0.1:8080/healthz
-Invoke-RestMethod http://127.0.0.1:8080/readyz
-~~~
-
-To run as a local stdio server instead:
+Streamable HTTP remains available when you need an HTTP transport, a custom endpoint, or a hosted deployment. It is opt-in; the default configuration is still stdio.
 
 ~~~powershell
-$env:MCP_TRANSPORT = "stdio"
+$env:MCP_TRANSPORT = "http"
+$env:HOST = "127.0.0.1"
 npm start
-Remove-Item Env:MCP_TRANSPORT
 ~~~
 
-See the **[Installation Guide](INSTALLATION_GUIDE.md)** for copy-ready MCP client configuration, a TypeScript client example, Inspector instructions, and usage examples.
+The local endpoint is \`http://127.0.0.1:8080/mcp\`. For a developer-owned remote endpoint, terminate HTTPS and enforce authentication at a trusted reverse proxy or API gateway before forwarding to the service. Host/Origin allowlists and the in-memory rate limiter are not authentication. See [Remote HTTP deployment](docs/REMOTE_HTTP.md).
+
+The Dockerfile and Cloud Run manifest explicitly select HTTP, so hosted container deployments remain HTTP-based regardless of the local default.
+
+## Available MCP tools
+
+| Tool | Purpose |
+|---|---|
+| \`quanti_fi_get_info\` | Server, SDK, catalogue and execution capability information. |
+| \`quanti_fi_list_domains\` | Financial, accounting, mathematical and shared-foundation domains. |
+| \`quanti_fi_search_formulas\` | Search implemented formula descriptors and their conventions. |
+| \`quanti_fi_describe_formula\` | Inspect a formula ID, operation IDs, parameter contracts and wire formats. |
+| \`quanti_fi_calculate\` | Execute an implemented SDK operation included in the generated static allowlist. |
+
+## Calculation coverage
+
+The MCP execution registry is generated from the QuantiFi SDK's machine-readable formula catalogue during typecheck, test, and build. It covers implemented SDK operations with a supported public function/static-method binding and lossless serializable input and return types. Generated calls use static TypeScript imports and direct function/method calls; catalogue values are never interpreted as runtime property paths or code.
+
+The calculator supports decimal strings, MajikMoney wire objects, BigInt strings, ISO date/time strings, QuantiFi units and quantities, enums, arrays, and bounded structured JSON where the SDK catalogue describes those types. Formula groups with multiple SDK operations require the exact \`operationId\` returned by \`quanti_fi_describe_formula\`.
+
+Not every catalogue entry is executable: planned/deferred formulas, unresolved mappings, instance methods, callbacks, opaque classes, and operations needing an adapter not yet implemented remain discovery-only. See [Formula execution and coverage](docs/FORMULA_EXECUTION.md); run \`npm run generate:executors\` to produce the detailed generated coverage report.
+
+A formula marked implemented is not necessarily independently validated. The original SDK validation status is preserved, and calculations whose status is pending include an explicit notice. The MCP server does not claim accounting-standard compliance, audit assurance, professional certification, or independent validation.
 
 ## Security and design
 
-- QuantiFi owns formulas and formula metadata; this server does not copy or reimplement them.
-- Formula execution uses a manually maintained registry with exact formula IDs and statically imported SDK operations.
-- Inputs are validated against a strict schema for each registered formula.
-- Each calculation runs in a fresh child process. The parent enforces a hard execution deadline and output limit.
-- Request size, calculation input, concurrency, serialization depth, output size, and rate limits are bounded.
-- Decimal, currency, date, unit, quantity, and BigInt values use explicit wire representations.
-- HTTP routes validate Host and Origin values. Operational logs exclude request bodies, financial values, credentials, and stack traces.
-- The service is stateless by default and does not store calculation history.
+- Formula implementations and metadata remain owned by QuantiFi.
+- Every callable SDK operation is statically imported into a generated allowlist.
+- Each operation has an explicit catalogue-derived input contract and lossless value adapters.
+- No user-controlled dynamic import, reflection-based property dispatch, expression evaluation, or arbitrary code execution is available.
+- Each calculation runs in a fresh child process with a hard deadline and bounded output.
+- Request, input, output, concurrency, serialization depth, collection size, and string length are bounded.
+- Financial decimals and BigInt values are not converted through JavaScript \`number\`.
+- The server is stateless and does not persist calculation history.
+- STDIO protocol output is kept separate from diagnostics; never write logs to stdout in stdio mode.
 
-The worker's 64 MiB V8 old-space setting is not a total process-memory limit. Hosted deployments must also set container or operating-system CPU and memory limits.
+The worker V8 old-space setting is not a total process-memory limit. Hosted deployments must also set container or operating-system CPU and memory limits.
+
+## Development
+
+~~~powershell
+npm ci
+npm run generate:executors
+npm run typecheck
+npm test
+npm run build
+~~~
+
+The generator writes the ignored TypeScript file \`src/adapters/quanti-fi/generated-executors.ts\` and refreshes the execution coverage report. It is deterministic for a fixed installed SDK catalogue. Run it after updating the QuantiFi SDK dependency.
+
+See [Architecture](docs/ARCHITECTURE.md), [API Reference](API_REFERENCE.md), [Contributing](CONTRIBUTING.md), and [Security Policy](SECURITY.md).
 
 ## Hosted deployment
 
-The repository includes a Dockerfile and an IAM-authenticated Cloud Run workflow for private staging. Keep that workflow private.
-
-A separate public deployment blueprint is available under [deploy/public-cloud-run](deploy/public-cloud-run). It provisions a dedicated anonymous service behind a global HTTPS Application Load Balancer and Cloud Armor. Cloud Run ingress is restricted to load-balancer traffic, and the load balancer overwrites a dedicated client-IP header used by the application limiter. The existing staging service is not modified.
-
-A public deployment is not created by merging this repository. It requires an operator-owned Google Cloud project, a custom domain and DNS, a published container image, Terraform apply, and external smoke testing. See [Deployment Guide](docs/DEPLOYMENT.md).
-
-## Public plugin publication
-
-QuantiFi is designed to be free and anonymous: no account, OAuth flow, API key, payment, or user-specific data connection is required. The portable Agent Plugins package uses MCP authentication type `none`. The server is stateless and does not persist calculation history. Infrastructure providers may process connection and operational metadata; the privacy policy must describe those practices accurately.
-
-The repository now includes a package generator, listing metadata, original SVG icons, five positive and three negative review-case drafts, and a public Cloud Run deployment blueprint. The package generator requires the real HTTPS MCP endpoint, product/support/privacy/terms URLs, and a reviewer-accessible demo URL. It deliberately refuses example or placeholder values. The public deployment script also requires a digest-pinned Node base image for reproducible container builds.
-
-This PR does not deploy a service, create DNS records, complete domain verification, record the review demo, submit the package, or claim approval. See [Plugin Release Guide](docs/PLUGIN_RELEASE.md) for the remaining operator and review gates.
-
-## Documentation
-
-- [Installation Guide](INSTALLATION_GUIDE.md)
-- [API Reference](API_REFERENCE.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Plugin Release](docs/PLUGIN_RELEASE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security Policy](SECURITY.md)
-- [Agent Instructions](AGENTS.md)
-- [QuantiFi Assistant skill](skills/quanti-fi-assistant/SKILL.md)
-
-## Upstream dependency
-
-- Repository: [jedlsf/quanti-fi](https://github.com/jedlsf/quanti-fi)
-- Package: `@thezelijah/quanti-fi@0.2.0`
-- Catalogue schema: `1.0.0`
-- Currency values: `@thezelijah/majik-money@2.2.0`
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
-
-## Maintainer
-
-Developed by **Josef Elijah Fabian (Zelijah)** with [Majikah Solutions OPC](https://majikah.solutions).
+A private Cloud Run staging manifest and a separate public deployment blueprint are included. They are optional infrastructure examples, not prerequisites for using QuantiFi MCP locally. Public deployment requires an operator-owned cloud project, domain/DNS, TLS, ingress protections, and external security review. See [Deployment Guide](docs/DEPLOYMENT.md).

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-QuantiFi MCP connects the public QuantiFi SDK to MCP clients. It exposes upstream formula metadata and a carefully limited calculation surface. It is not a formula engine, accounting ledger, market-data source, or financial-policy selector.
+QuantiFi MCP connects the public QuantiFi SDK to MCP clients. It exposes upstream formula metadata and a generated, compatibility-filtered calculation surface. It is not a formula engine, accounting ledger, market-data source, or financial-policy selector.
 
 The primary rule is simple: **QuantiFi owns the formulas and their meaning; this repository owns the safe MCP connection to those formulas.**
 
@@ -12,7 +12,7 @@ The primary rule is simple: **QuantiFi owns the formulas and their meaning; this
 MCP client
    |
    +-- Streamable HTTP (/mcp)
-   +-- local stdio
+   +-- local stdio (default)
           |
           v
      MCP tool handlers
@@ -54,7 +54,7 @@ The catalogue service reads the upstream catalogue, checks its schema version, a
 
 ### QuantiFi adapter
 
-This is the only application layer allowed to import QuantiFi. It provides the catalogue port, value adapters, and static wrappers around approved SDK methods. It does not copy or reimplement formula behavior.
+This is the only application layer allowed to import QuantiFi. It provides the catalogue port, value adapters, and generated static wrappers around approved SDK operations. A build-time generator reads the upstream catalogue and emits direct imports/calls into an ignored TypeScript file; runtime catalogue metadata never selects a method or import.
 
 ### MajikMoney adapter
 
@@ -62,7 +62,7 @@ This is the only application layer allowed to import MajikMoney. Currency values
 
 ### Registry
 
-The registry is a separate trusted list of executable formula handlers. It is not created from catalogue descriptors. Each registration contains a stable formula ID, exact public SDK operation identity, ordered input fields, a strict parser, and a statically selected handler.
+The registry is a trusted build artifact generated from implemented catalogue descriptors. Each entry contains a formula ID, operation ID, exact public SDK operation identity, ordered input fields, a wire-value parser, and a statically selected handler. Multiple operations may share one formula ID; calls must identify the intended operation.
 
 ## Discovery flow
 
@@ -77,17 +77,17 @@ Search and description do not imply that a formula can be executed.
 
 ## Calculation flow
 
-1. The client supplies an exact formula ID and an inputs object.
+1. The client supplies an exact formula ID, an optional operation ID for grouped formulas, and an inputs object.
 2. The service normalizes the inputs to bounded JSON and enforces the 16 KiB calculation-input limit.
 3. It resolves the canonical upstream descriptor and checks that the formula is implemented.
-4. It finds the exact formula ID in the trusted static executor registry.
-5. It checks direct compatibility, exact operation mapping, public API identity, parameter order, and serializability against the live descriptor.
-6. It applies the registration's validation policy. Pending validation is blocked by default; an explicit per-formula exception must include a review rationale and is disclosed in the result.
+4. It resolves the exact formula/operation pair in the generated static executor registry. If a formula maps to multiple operations, the caller must supply operationId.
+5. It checks supported operation compatibility, resolvable mapping, public API identity, parameter order, and serializability against the live descriptor.
+6. It preserves the SDK validation status. Pending operations are explicitly registered with a rationale and the pending state is disclosed in the result.
 7. The formula-specific parser validates the input shape.
 8. A shared process-wide gate admits at most four concurrent calculations.
-9. A fresh child process receives only the formula ID and normalized JSON inputs.
+9. A fresh child process receives only the formula ID, operation ID, and normalized JSON inputs.
 10. The parent enforces a 2,500 ms wall-clock deadline, including process startup and IPC, and terminates the worker on timeout or protocol failure.
-11. The child resolves the formula through its statically imported registry and calls the public QuantiFi method.
+11. The child resolves the exact formula/operation pair through its statically imported registry and calls the public QuantiFi function or static method.
 12. The parent validates the response, enforces the aggregate output limit, serializes the result, and releases the execution slot.
 
 The caller cannot choose an import path, module, export, member name, expression, or process command.
