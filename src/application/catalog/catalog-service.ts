@@ -4,6 +4,7 @@ import {
   SERVER_VERSION,
 } from "../../config/version.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
+import { unknownFormulaIdMessage } from "./formula-id-suggestions.js";
 import type {
   CatalogDomainCategory,
   CatalogFormulaDescriptor,
@@ -180,10 +181,26 @@ export function createCatalogService(
         });
       }
 
-      return catalog.searchFormulaCatalog(input.query.trim(), {
+      const query = input.query.trim();
+      const searchOptions = {
         ...(domainId === undefined ? {} : { domainId }),
-        implementationStatus: "implemented",
-      });
+        implementationStatus: "implemented" as const,
+      };
+      const exactMatches = catalog.searchFormulaCatalog(query, searchOptions);
+      if (exactMatches.length > 0) return exactMatches;
+
+      // The upstream catalogue performs literal substring search. If a natural-language
+      // phrase has no exact hit, search its distinct terms and merge the matching IDs.
+      const terms = [...new Set(query.toLocaleLowerCase("en").match(/[a-z0-9]+/g) ?? [])];
+      if (terms.length < 2) return exactMatches;
+
+      const matches = new Map<string, CatalogFormulaDescriptor>();
+      for (const term of terms) {
+        for (const formula of catalog.searchFormulaCatalog(term, searchOptions)) {
+          matches.set(formula.id, formula);
+        }
+      }
+      return Object.freeze([...matches.values()]);
     },
 
     describeFormula: (formulaId: string): CatalogFormulaDescriptor => {
@@ -198,7 +215,7 @@ export function createCatalogService(
       if (descriptor === undefined) {
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_FOUND",
-          message: "The requested formula ID is not present in the QuantiFi catalogue.",
+          message: unknownFormulaIdMessage(catalog, formulaId.trim()),
           details: { formulaId: formulaId.trim() },
         });
       }
