@@ -98,7 +98,7 @@ function usage() {
 
 Usage:
   npm run tunnel:configure   Copy .env.tunnel.example to .env.tunnel
-  npm run tunnel:doctor      Build-independent profile validation
+  npm run tunnel:doctor      Build, regenerate the profile, and validate it
   npm run tunnel:start       Build QuantiFi, configure, validate, and run the tunnel
 
 The tunnel runs in the foreground. Press Ctrl+C in the same terminal to stop it.
@@ -270,13 +270,16 @@ function runDoctor(settings) {
   }
 }
 
-function start(settings) {
-  console.log("[QuantiFi Tunnel] Building QuantiFi MCP before starting the tunnel...");
+function buildServer() {
+  console.log("[QuantiFi Tunnel] Building QuantiFi MCP...");
   const buildStatus = runNpmScript("build");
   if (buildStatus !== 0) {
     throw new Error(`npm run build failed with exit code ${buildStatus}.`);
   }
+}
 
+function start(settings) {
+  buildServer();
   initializeProfile(settings);
   runDoctor(settings);
 
@@ -291,6 +294,7 @@ function start(settings) {
 }
 
 function doctor(settings) {
+  buildServer();
   initializeProfile(settings);
   runDoctor(settings);
   console.log("\n[QuantiFi Tunnel] Doctor completed successfully. Start the tunnel with npm run tunnel:start.");
