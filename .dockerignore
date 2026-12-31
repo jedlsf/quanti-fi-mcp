@@ -6,7 +6,6 @@ coverage
 tests
 docs
 deploy
-scripts
 .env
 .env.*
 *.log

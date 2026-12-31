@@ -245,6 +245,55 @@ export function deserializeIsoDateTime(value: unknown): Date {
  * @returns Explicit dimension and decimal-string conversion coefficients.
  * @throws QuantiFiMcpError When the unit is malformed or inconsistent.
  */
+/**
+ * Checks whether a runtime value has the trusted QuantiFi UnitDefinition shape.
+ * The check reads own data properties only and never invokes getters.
+ * @param value Candidate runtime value.
+ * @returns True when the candidate contains the required Decimal/unit fields.
+ */
+export function isUnitDefinition(value: unknown): value is UnitDefinition {
+  if (!isPlainRecord(value) || !hasExactKeys(value, ["id", "symbol", "dimension", "scaleToBase", "offsetToBase", "isAffine"])) return false;
+  const id = readOwnDataProperty(value, "id");
+  const symbol = readOwnDataProperty(value, "symbol");
+  const dimension = readOwnDataProperty(value, "dimension");
+  const scaleToBase = readOwnDataProperty(value, "scaleToBase");
+  const offsetToBase = readOwnDataProperty(value, "offsetToBase");
+  const isAffine = readOwnDataProperty(value, "isAffine");
+
+  if (
+    typeof id !== "string" ||
+    typeof symbol !== "string" ||
+    !isQuantiFiDecimal(scaleToBase) ||
+    !isQuantiFiDecimal(offsetToBase) ||
+    typeof isAffine !== "boolean"
+  ) {
+    return false;
+  }
+
+  try {
+    parseDimension(dimension);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks whether a runtime value has the trusted QuantiFi Quantity shape.
+ * @param value Candidate runtime value.
+ * @returns True when the candidate contains a QuantiFi Decimal and UnitDefinition.
+ */
+export function isQuantity(value: unknown): value is Quantity {
+  if (!isPlainRecord(value) || !hasExactKeys(value, ["value", "unit"])) return false;
+  return isQuantiFiDecimal(readOwnDataProperty(value, "value")) &&
+    isUnitDefinition(readOwnDataProperty(value, "unit"));
+}
+
+function readOwnDataProperty(value: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor !== undefined && "value" in descriptor ? descriptor.value : undefined;
+}
+
 export function serializeUnitDefinition(value: UnitDefinition): UnitDefinitionWireValue {
   if (typeof value !== "object" || value === null) {
     throw invalidArgument("Unit definition must be an object.");

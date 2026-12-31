@@ -18,45 +18,45 @@ export { CALCULATION_LIMITS } from "./execution-limits.js";
 
 /** Untrusted formula invocation accepted from the MCP boundary. */
 export interface CalculateFormulaInput {
-  /** Exact stable formula ID to execute. */
+  /** Exact stable formula ID from the upstream QuantiFi catalogue. */
   readonly formulaId: string;
-  /** Untrusted formula-specific values; each registered formula validates its own input shape. */
+  /** Exact SDK operation ID; required when the formula maps to multiple operations. */
+  readonly operationId?: string;
+  /** Untrusted JSON object containing the selected operation's named arguments. */
   readonly inputs: unknown;
 }
 
 /** Normalized calculation response returned to MCP clients. */
 export interface CalculationResult {
-  /** Exact stable formula ID to execute. */
+  /** Canonical upstream formula ID. */
   readonly formulaId: string;
-  /** Canonical formula name copied from the upstream catalogue. */
+  /** Canonical upstream formula name. */
   readonly formulaName: string;
-  /** Independent validation state reported by the upstream catalogue. */
+  /** Exact SDK operation ID selected for this calculation. */
+  readonly operationId: string;
+  /** Human-readable SDK operation name. */
+  readonly operationName: string;
+  /** Upstream validation status, preserved without modification. */
   readonly validationStatus: CatalogFormulaDescriptor["validationStatus"];
-  /** Disclosure returned when upstream validation is pending. */
+  /** Present when the upstream status is pending independent validation. */
   readonly validationNotice?: string;
-  /** JSON-safe result returned by the upstream QuantiFi operation. */
+  /** Bounded, losslessly serialized result returned by the SDK operation. */
   readonly result: JsonValue;
 }
 
 /** Application use case for explicitly registered QuantiFi calculations. */
 export interface CalculationService {
-  /** Validates and executes one formula from the explicit static executor registry. */
+  /** Validates and executes one operation from the generated static allowlist. */
   calculate(input: CalculateFormulaInput): Promise<CalculationResult>;
 }
 
 /**
- * Creates the statically registered calculation use case.
+ * Creates the generated, statically registered calculation use case.
  *
- * Inputs are normalized and size-checked in the parent process. The trusted
- * runner executes a static formula ID in a child process and returns bounded
- * JSON. A process-wide gate prevents stateless HTTP requests from multiplying
+ * Inputs are normalized and size-checked in the parent process. Each trusted
+ * operation is invoked in a fresh child process with bounded execution and
+ * output. A process-wide gate prevents stateless HTTP requests from multiplying
  * the concurrency budget by creating separate MCP server instances.
- *
- * @param catalog Compatible QuantiFi formula catalogue.
- * @param registry Trusted static executor registry used for preflight checks.
- * @param runner Isolated calculation runner; injectable for deterministic tests.
- * @param executionGate Shared process-wide execution admission gate.
- * @returns Frozen calculation service.
  */
 export function createCalculationService(
   catalog: FormulaCatalogPort,
@@ -76,32 +76,49 @@ export function createCalculationService(
         throw invalidArgument("formulaId must be a trimmed, non-empty string of at most 128 characters.");
       }
 
-      const descriptor = catalog.getFormulaDescriptor(formulaId);
-      if (descriptor === undefined) {
+      if (
+        input.operationId !== undefined &&
+        (typeof input.operationId !== "string" || input.operationId.trim() !== input.operationId ||
+          input.operationId.length === 0 || input.operationId.length > 256)
+      ) {
+        throw invalidArgument("operationId must be a trimmed, non-empty string of at most 256 characters.");
+      }
+
+      const formula = catalog.getFormulaDescriptor(formulaId);
+      if (formula === undefined) {
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_FOUND",
           message: "The requested formula ID is not present in the QuantiFi catalogue.",
         });
       }
-      if (descriptor.implementationStatus !== "implemented") {
+      if (formula.implementationStatus !== "implemented") {
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_IMPLEMENTED",
           message: "The requested formula is not implemented in the QuantiFi SDK.",
         });
       }
 
-      const executor = registry.get(formulaId);
+      const availableOperations = registry.listOperations(formulaId);
+      const executor = registry.get(formulaId, input.operationId);
       if (executor === undefined) {
+        if (input.operationId === undefined && availableOperations.length > 1) {
+          throw new QuantiFiMcpError({
+            code: "FORMULA_NOT_EXECUTABLE",
+            message: "This formula maps to multiple executable SDK operations. Supply operationId from the formula descriptor.",
+          });
+        }
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_EXECUTABLE",
-          message: "The formula is discoverable but has no approved MCP executor.",
+          message: input.operationId === undefined
+            ? "The formula is discoverable but has no approved MCP executor."
+            : "The requested operationId is not registered for this formula.",
         });
       }
 
-      assertDescriptorMatchesExecutor(descriptor, executor);
+      assertDescriptorMatchesExecutor(formula, executor);
 
       if (
-        descriptor.validationStatus === "pending" &&
+        formula.validationStatus === "pending" &&
         (executor.validationPolicy !== "allow-pending" ||
           executor.pendingValidationRationale === undefined)
       ) {
@@ -123,7 +140,7 @@ export function createCalculationService(
       try {
         let rawResult: JsonValue;
         try {
-          rawResult = await runner.execute(formulaId, normalizedInputs);
+          rawResult = await runner.execute(formulaId, normalizedInputs, executor.operationId);
         } catch (error) {
           if (error instanceof QuantiFiMcpError) throw error;
           throw new QuantiFiMcpError({
@@ -139,10 +156,12 @@ export function createCalculationService(
         }
 
         return Object.freeze({
-          formulaId: descriptor.id,
-          formulaName: descriptor.name,
-          validationStatus: descriptor.validationStatus,
-          ...(descriptor.validationStatus === "pending"
+          formulaId: formula.id,
+          formulaName: formula.name,
+          operationId: executor.operationId,
+          operationName: executor.operationName,
+          validationStatus: formula.validationStatus,
+          ...(formula.validationStatus === "pending"
             ? { validationNotice: "This formula is implemented, but independent validation is still pending." }
             : {}),
           result,
@@ -155,16 +174,13 @@ export function createCalculationService(
 }
 
 function assertDescriptorMatchesExecutor(
-  descriptor: CatalogFormulaDescriptor,
+  formula: CatalogFormulaDescriptor,
   executor: RegisteredFormulaExecutor,
 ): void {
-  if (descriptor.mcpCompatibility !== "direct") {
-    throw notExecutable();
-  }
-
-  const operation = descriptor.operations.find((candidate) => (
-    candidate.mcpCompatibility === "direct" &&
-    candidate.mapping === "exact" &&
+  const operation = formula.operations.find((candidate) => (
+    candidate.operationId === executor.operationId &&
+    (candidate.mcpCompatibility === "direct" || candidate.mcpCompatibility === "adapter-required") &&
+    candidate.mapping !== "unresolved" &&
     candidate.publicApi.importPath === executor.publicApi.importPath &&
     candidate.publicApi.exportName === executor.publicApi.exportName &&
     candidate.publicApi.memberName === executor.publicApi.memberName &&
@@ -176,13 +192,14 @@ function assertDescriptorMatchesExecutor(
     operation.parameters.length !== executor.inputParameterNames.length ||
     operation.parameters.some((parameter, index) => (
       parameter.name !== executor.inputParameterNames[index] ||
-      parameter.optional ||
-      parameter.rest ||
       !parameter.type.mcpSerializable
     )) ||
     !operation.returns.mcpSerializable
   ) {
-    throw notExecutable();
+    throw new QuantiFiMcpError({
+      code: "FORMULA_NOT_EXECUTABLE",
+      message: "The generated operation does not match the installed QuantiFi SDK descriptor.",
+    });
   }
 }
 
@@ -192,13 +209,6 @@ function normalizeInputs(value: unknown): JsonObject {
     throw invalidArgument("Formula inputs must be a JSON object.");
   }
   return normalized as JsonObject;
-}
-
-function notExecutable(): QuantiFiMcpError {
-  return new QuantiFiMcpError({
-    code: "FORMULA_NOT_EXECUTABLE",
-    message: "The formula descriptor does not match a statically approved, directly serializable executor.",
-  });
 }
 
 function invalidArgument(message: string): QuantiFiMcpError {

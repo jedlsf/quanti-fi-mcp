@@ -1,6 +1,6 @@
 # API Reference
 
-This document describes the MCP tools, accepted inputs, responses, errors, HTTP endpoints, and developer-facing TypeScript exports.
+This document describes the MCP tools, accepted inputs, responses, error codes, transports, and developer-facing TypeScript exports.
 
 ## Server identity
 
@@ -11,9 +11,9 @@ This document describes the MCP tools, accepted inputs, responses, errors, HTTP 
 | Server version | `0.1.0` |
 | Upstream package | `@thezelijah/quanti-fi@0.2.0` |
 | Catalogue schema | `1.0.0` |
-| Remote transport | MCP Streamable HTTP |
-| Default MCP path | `/mcp` |
-| Local transport | stdio |
+| Default transport | stdio |
+| Optional transport | MCP Streamable HTTP |
+| Default HTTP path | `/mcp` |
 
 The server fails during initialization when the installed QuantiFi catalogue schema is not exactly `1.0.0`.
 
@@ -21,53 +21,47 @@ The server fails during initialization when the installed QuantiFi catalogue sch
 
 ### `quanti_fi_get_info`
 
-**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and supported capabilities.
+**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and available capabilities.
 
 **Input:** Empty object.
 
-The result includes `calculationExecutionAvailable`. It is true only when the composed server has at least one static formula executor.
+The result includes `calculationExecutionAvailable`, which is true when the generated static operation registry contains at least one callable SDK operation.
 
 ### `quanti_fi_list_domains`
 
 **Purpose:** List the upstream financial and mathematical domain taxonomy.
-
-**Inputs:**
 
 | Field | Type | Required | Default | Meaning |
 |---|---|---:|---:|---|
 | `includeFoundations` | boolean | No | `true` | Include mathematical and shared-foundation domains. |
 | `includeTaxCapability` | boolean | No | `true` | Include cross-cutting capability domains. |
 
-Each item includes the upstream ID, name, category, summary, optional public import path, number of discoverable implemented formulas, and independently validated formula count.
+Each item includes the upstream ID, name, category, summary, optional public import path, number of implemented formula descriptors, and independently validated formula count.
 
 ### `quanti_fi_search_formulas`
 
 **Purpose:** Search formula metadata.
-
-**Inputs:**
 
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
 | `query` | string | Yes | 1–200 characters after trimming |
 | `domainId` | string | No | 1–64 characters when supplied |
 
-Search returns only descriptors whose upstream `implementationStatus` is `implemented`. It preserves the upstream `validationStatus`; an implemented formula is not necessarily validated.
+Search returns only descriptors whose upstream `implementationStatus` is `implemented`. It preserves the upstream `validationStatus`; an implemented formula is not necessarily independently validated.
 
 ### `quanti_fi_describe_formula`
 
 **Purpose:** Retrieve the canonical upstream descriptor for one formula.
 
-**Input:**
-
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
 | `formulaId` | string | Yes | 1–128 characters after trimming |
 
-The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; known descriptors that are not implemented return `FORMULA_NOT_IMPLEMENTED`.
+The descriptor includes the formula ID, owning domain, description, source IDs, implementation and validation states, aggregate MCP compatibility, and operation descriptors. Each operation descriptor includes its exact `operationId`, public SDK API identity, ordered parameter names/types, result type, and compatibility limitations. Use this tool before calculating.
 
 ### `quanti_fi_calculate`
 
-**Purpose:** Execute one formula that has been explicitly added to the trusted static registry.
+**Purpose:** Execute an implemented QuantiFi SDK operation included in the generated static allowlist.
 
 **Input shape:**
 
@@ -75,24 +69,35 @@ The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; kn
 {
   "formulaId": "BF.RATIO",
   "inputs": {
-    "numerator": "3",
-    "denominator": "2"
+    "numerator": "12",
+    "denominator": "4"
   }
 }
 ~~~
 
-The top-level object is strict. `inputs` must be a plain JSON object. Each formula has its own strict input schema. Unknown fields, missing fields, JSON number values, non-decimal strings, and unsupported formula IDs are rejected.
+**Fields:**
 
-**Currently registered formulas:**
+| Field | Type | Required | Meaning |
+|---|---|---:|---|
+| `formulaId` | string | Yes | Exact stable formula ID from the catalogue. |
+| `operationId` | string | No | Exact operation ID; required when the formula has multiple registered operations. |
+| `inputs` | object | Yes | Plain JSON object keyed by the exact SDK parameter names. |
 
-| Formula ID | Static QuantiFi operation | Required input fields |
-|---|---|---|
-| `BF.CAGR` | `BasicFinance.cagr` | `beginningValue`, `endingValue`, `periods` |
-| `BF.PERCENTAGE_CHANGE` | `BasicFinance.percentageChange` | `previous`, `current` |
-| `BF.RATIO` | `BasicFinance.ratio` | `numerator`, `denominator` |
-| `BF.DISCOUNT_FACTOR` | `BasicFinance.discountFactor` | `ratePerPeriod`, `periods` |
+Each formula operation has its own catalogue-derived input contract. Unknown fields, missing required fields, invalid wire values, unsupported types, or unregistered operation IDs are rejected. Optional and rest parameters are supported when their types have compatible wire adapters.
 
-Every scalar input must be a decimal string. The handler calls a statically imported public QuantiFi SDK operation. Before running, the service checks that the upstream descriptor is implemented, uses direct compatibility and exact operation mapping, and still matches the registered API identity and ordered input parameters.
+For grouped formulas, use the exact `operationId` returned by `quanti_fi_describe_formula`:
+
+~~~json
+{
+  "formulaId": "FORMULA.FAMILY.ID",
+  "operationId": "EXACT.OPERATION.ID",
+  "inputs": {
+    "value": "1"
+  }
+}
+~~~
+
+The example IDs and field names above are illustrative. Never infer IDs or parameter names; inspect the installed descriptor.
 
 **Successful result fields:**
 
@@ -100,13 +105,17 @@ Every scalar input must be a decimal string. The handler calls a statically impo
 |---|---|
 | `formulaId` | Canonical upstream formula ID. |
 | `formulaName` | Upstream formula name. |
+| `operationId` | Exact SDK operation selected for execution. |
+| `operationName` | Upstream SDK operation name. |
 | `validationStatus` | Upstream validation state, returned without modification. |
 | `validationNotice` | Present when independent validation is still pending. |
-| `result` | Bounded JSON-safe result. Decimal values are represented as strings. |
+| `result` | Bounded JSON-safe result. Decimal values use strings; BigInt values use integer strings. |
 
-All four current registrations have upstream `validationStatus: "pending"`. Each registration has a specific allow-pending rationale, and each successful response discloses that validation remains pending. This is not an independent validation claim.
+The callable set is generated from implemented SDK formula descriptors with supported public function/static-method bindings, resolvable mappings, and fully supported lossless input and return wire types. The generated source contains static TypeScript imports and direct calls. Catalogue metadata is not used for runtime dynamic imports, reflection, property-name dispatch, or code evaluation.
 
-An implemented formula absent from the registry remains discovery-only and returns `FORMULA_NOT_EXECUTABLE` when a calculation is requested.
+Operations that are planned, in-progress, deferred, unresolved, instance-based, callback-based, unsupported, or require a missing type adapter remain discovery-only. Run `npm run generate:executors` to refresh the generated registry and `docs/FORMULA_EXECUTION_COVERAGE.md` report. See [Formula execution and SDK coverage](docs/FORMULA_EXECUTION.md).
+
+A formula marked implemented is not necessarily independently validated. The SDK validation state is preserved in every result. Pending formulas are allowed only through the generated static operation registry and return an explicit validation notice. This is not a validation, compliance, audit, or certification claim.
 
 ## Tool behavior annotations
 
@@ -128,7 +137,7 @@ These are descriptive client hints, not security controls. The server still vali
 | `CATALOG_SCHEMA_INCOMPATIBLE` | The installed upstream catalogue schema is unsupported. |
 | `FORMULA_NOT_FOUND` | The formula ID does not exist in the upstream catalogue. |
 | `FORMULA_NOT_IMPLEMENTED` | The formula exists but is not marked implemented. |
-| `FORMULA_NOT_EXECUTABLE` | The formula has no matching approved static executor. |
+| `FORMULA_NOT_EXECUTABLE` | No matching generated static executor exists, or a grouped formula needs an operation ID. |
 | `FORMULA_NOT_VALIDATED` | The formula is pending validation and its registration does not permit execution. |
 | `RESOURCE_LIMIT_EXCEEDED` | A request, calculation, serialization, concurrency, or execution limit was exceeded. |
 | `DEPENDENCY_ERROR` | An upstream SDK or isolated worker operation failed. |
@@ -156,7 +165,15 @@ The 64 MiB worker setting is a V8 old-space limit only. It does not cap total re
 
 Each calculation runs in a fresh child process. The parent enforces the deadline and terminates the child on timeout or protocol failure. Worker IPC uses a strict JSON envelope and an allowlisted environment. Worker standard output and standard error are ignored.
 
-## HTTP endpoints
+## Transports
+
+### STDIO (default)
+
+STDIO lets an MCP desktop client launch the server as a local process. It does not open a network listener or require an endpoint URL. Use this transport for ChatGPT Desktop and other desktop MCP clients.
+
+### Streamable HTTP (optional)
+
+Set `MCP_TRANSPORT=http` to enable the HTTP listener. Its default local endpoint is `http://127.0.0.1:8080/mcp`.
 
 | Method and path | Behavior |
 |---|---|
@@ -168,16 +185,7 @@ Each calculation runs in a fresh child process. The parent enforces the deadline
 
 The service creates a fresh MCP server and transport for each HTTP request while reusing application services and the process-wide calculation gate. Health and readiness endpoints bypass Host/Origin checks for platform probes and disclose only fixed status information. MCP and other application routes remain guarded.
 
-HTTP behavior:
-
-- Unknown routes return 404.
-- Oversized request bodies return 413.
-- Invalid Host or Origin values return 403.
-- Rate-limited peers return 429.
-- Ordinary HTTP responses include an opaque `x-request-id`.
-- Health/readiness probes are excluded from completion logs.
-
-Structured HTTP logs contain only severity, fixed service/message values, request ID, method, route class, status, and duration. They exclude request data, formula values, caller headers, cookies, remote IP addresses, and exception diagnostics.
+The HTTP transport does not implement user authentication. Use a trusted gateway or reverse proxy for HTTPS, authentication/authorization, network restriction, and shared edge rate limiting before exposing the service publicly. See [Remote HTTP deployment](docs/REMOTE_HTTP.md).
 
 ## Configuration
 
@@ -186,17 +194,18 @@ Structured HTTP logs contain only severity, fixed service/message values, reques
 | `NODE_ENV` | `development` | Runtime mode. |
 | `PORT` | `8080` | HTTP listening port. |
 | `HOST` | `127.0.0.1` | HTTP bind address. |
-| `MCP_TRANSPORT` | `http` | `http` or `stdio`. |
+| `MCP_TRANSPORT` | `stdio` | `stdio` (default) or `http`. |
 | `MCP_ENDPOINT_PATH` | `/mcp` | MCP HTTP endpoint path. |
-| `MCP_ALLOWED_HOSTS` | Local Host values derived from `PORT` | Exact Host header allowlist. |
-| `MCP_ALLOWED_ORIGINS` | Local HTTP Origins derived from `PORT` | Exact Origin allowlist. |
+| `MCP_ALLOWED_HOSTS` | Local Host values derived from `PORT` | Exact Host header allowlist for HTTP. |
+| `MCP_ALLOWED_ORIGINS` | Local HTTP Origins derived from `PORT` | Exact Origin allowlist for HTTP. |
 | `MAX_REQUEST_BYTES` | `65536` | HTTP body limit. |
 | `REQUEST_TIMEOUT_MS` | `30000` | HTTP request timeout. |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window. |
-| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests per window and rate-limit identity. |\n| `MCP_CLIENT_IP_HEADER` | Empty (direct peer) | Optional trusted reverse-proxy header containing one IP address. Set only when the ingress layer overwrites this header and direct access to the service is blocked. |
+| `RATE_LIMIT_MAX_REQUESTS` | `120` | Requests per window and rate-limit identity. |
+| `MCP_CLIENT_IP_HEADER` | Empty (direct peer) | Optional trusted reverse-proxy header containing one IP address. |
 | `LOG_LEVEL` | `info` | Structured log threshold. |
 
-The rate limiter is in-memory and per process. By default it uses the direct socket peer and never reads X-Forwarded-For. When MCP_CLIENT_IP_HEADER is explicitly configured, it uses only that named header and rejects missing or invalid values. This setting is safe only behind a trusted ingress layer that overwrites the header and prevents direct service access. The public Cloud Run blueprint uses Cloud Armor for a shared edge limit and sets this dedicated header at the load balancer.
+The rate limiter is in-memory and per process. By default it uses the direct socket peer and never reads X-Forwarded-For. When `MCP_CLIENT_IP_HEADER` is configured, it uses only that named header and rejects missing or invalid values. This setting is safe only behind a trusted ingress layer that overwrites the header and prevents direct service access.
 
 ## TypeScript entrypoint
 

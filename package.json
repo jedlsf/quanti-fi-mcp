@@ -2,7 +2,7 @@
   "name": "@thezelijah/quanti-fi-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "A stateless MCP server for QuantiFi formula discovery and statically registered, precision-safe calculations.",
+  "description": "A local-first MCP server for QuantiFi SDK formula discovery and statically bound calculations.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -14,7 +14,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test && npm run build",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "generate:executors": "node scripts/generate-formula-executors.mjs",
+    "prebuild": "npm run generate:executors",
+    "pretypecheck": "npm run generate:executors",
+    "pretest": "npm run generate:executors",
+    "pretest:watch": "npm run generate:executors"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.3",

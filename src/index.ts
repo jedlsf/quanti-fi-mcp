@@ -80,6 +80,8 @@ export {
   deserializeQuantiFiDecimal,
   deserializeUnitDefinition,
   isQuantiFiDecimal,
+  isQuantity,
+  isUnitDefinition,
   serializeDateOnly,
   serializeIsoDateTime,
   serializeQuantity,
