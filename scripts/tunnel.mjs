@@ -146,6 +146,7 @@ function loadSettings() {
   const settings = {
     tunnelClientPath: get("TUNNEL_CLIENT_PATH", "tunnel-client"),
     tunnelId: get("CONTROL_PLANE_TUNNEL_ID"),
+    organizationId: get("CONTROL_PLANE_ORGANIZATION_ID"),
     apiKey: get("CONTROL_PLANE_API_KEY"),
     profile,
     sample: get("TUNNEL_CLIENT_SAMPLE", "sample_mcp_stdio_local"),
@@ -182,6 +183,9 @@ function loadSettings() {
     CONTROL_PLANE_API_KEY: settings.apiKey,
     CONTROL_PLANE_TUNNEL_ID: settings.tunnelId,
   };
+  if (settings.organizationId) {
+    settings.childEnv.CONTROL_PLANE_ORGANIZATION_ID = settings.organizationId;
+  }
   if (settings.profileDir) {
     settings.childEnv.TUNNEL_CLIENT_PROFILE_DIR = settings.profileDir;
   }
@@ -246,7 +250,7 @@ function initializeProfile(settings) {
   }
 
   console.log(`\n[QuantiFi Tunnel] Regenerating profile "${settings.profile}" from .env.tunnel`);
-  console.log("[QuantiFi Tunnel] The runtime API key is referenced through CONTROL_PLANE_API_KEY; it is not written to the profile.");
+  console.log("[QuantiFi Tunnel] Runtime credentials and organization context are supplied through the child process environment.");
 
   const status = runProcess(settings.executable, args, settings.childEnv);
   if (status !== 0) {
