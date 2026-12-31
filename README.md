@@ -12,7 +12,7 @@ QuantiFi MCP connects the published [QuantiFi SDK](https://github.com/jedlsf/qua
 
 The default transport is **stdio**. An MCP desktop client launches QuantiFi MCP as a local process. No public URL, hosted endpoint, Majikah server, GCP project, database, or Redis instance is required.
 
-Requirements: Node.js \`^22.12.0 || ^24.0.0 || >=26.0.0\`.
+Requirements: Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`.
 
 ~~~powershell
 git clone https://github.com/jedlsf/quanti-fi-mcp.git
@@ -23,7 +23,7 @@ npm run build
 npm start
 ~~~
 
-When launched by an MCP client, \`npm start\` speaks MCP over stdin/stdout and remains running for the lifetime of the client process. Do not start it in a separate terminal for the normal stdio workflow.
+When launched by an MCP client, `npm start` speaks MCP over stdin/stdout and remains running for the lifetime of the client process. Do not start it in a separate terminal for the normal stdio workflow.
 
 - [Connect QuantiFi to ChatGPT Desktop locally](docs/CHATGPT_DESKTOP.md)
 - [Installation and developer guide](INSTALLATION_GUIDE.md)
@@ -38,7 +38,7 @@ $env:HOST = "127.0.0.1"
 npm start
 ~~~
 
-The local endpoint is \`http://127.0.0.1:8080/mcp\`. For a developer-owned remote endpoint, terminate HTTPS and enforce authentication at a trusted reverse proxy or API gateway before forwarding to the service. Host/Origin allowlists and the in-memory rate limiter are not authentication. See [Remote HTTP deployment](docs/REMOTE_HTTP.md).
+The local endpoint is `http://127.0.0.1:8080/mcp`. For a developer-owned remote endpoint, terminate HTTPS and enforce authentication at a trusted reverse proxy or API gateway before forwarding to the service. Host/Origin allowlists and the in-memory rate limiter are not authentication. See [Remote HTTP deployment](docs/REMOTE_HTTP.md).
 
 The Dockerfile and Cloud Run manifest explicitly select HTTP, so hosted container deployments remain HTTP-based regardless of the local default.
 
@@ -46,19 +46,19 @@ The Dockerfile and Cloud Run manifest explicitly select HTTP, so hosted containe
 
 | Tool | Purpose |
 |---|---|
-| \`quanti_fi_get_info\` | Server, SDK, catalogue and execution capability information. |
-| \`quanti_fi_list_domains\` | Financial, accounting, mathematical and shared-foundation domains. |
-| \`quanti_fi_search_formulas\` | Search implemented formula descriptors and their conventions. |
-| \`quanti_fi_describe_formula\` | Inspect a formula ID, operation IDs, parameter contracts and wire formats. |
-| \`quanti_fi_calculate\` | Execute an implemented SDK operation included in the generated static allowlist. |
+| `quanti_fi_get_info` | Server, SDK, catalogue and execution capability information. |
+| `quanti_fi_list_domains` | Financial, accounting, mathematical and shared-foundation domains. |
+| `quanti_fi_search_formulas` | Search implemented formula descriptors and their conventions. |
+| `quanti_fi_describe_formula` | Inspect a formula ID, operation IDs, parameter contracts and wire formats. |
+| `quanti_fi_calculate` | Execute an implemented SDK operation included in the generated static allowlist. |
 
 ## Calculation coverage
 
 The MCP execution registry is generated from the QuantiFi SDK's machine-readable formula catalogue during typecheck, test, and build. It covers implemented SDK operations with a supported public function/static-method binding and lossless serializable input and return types. Generated calls use static TypeScript imports and direct function/method calls; catalogue values are never interpreted as runtime property paths or code.
 
-The calculator supports decimal strings, MajikMoney wire objects, BigInt strings, ISO date/time strings, QuantiFi units and quantities, enums, arrays, and bounded structured JSON where the SDK catalogue describes those types. Formula groups with multiple SDK operations require the exact \`operationId\` returned by \`quanti_fi_describe_formula\`.
+The calculator supports decimal strings, MajikMoney wire objects, BigInt strings, ISO date/time strings, QuantiFi units and quantities, enums, arrays, and bounded structured JSON where the SDK catalogue describes those types. Formula groups with multiple SDK operations require the exact `operationId` returned by `quanti_fi_describe_formula`.
 
-Not every catalogue entry is executable: planned/deferred formulas, unresolved mappings, instance methods, callbacks, opaque classes, and operations needing an adapter not yet implemented remain discovery-only. See [Formula execution and coverage](docs/FORMULA_EXECUTION.md); run \`npm run generate:executors\` to produce the detailed generated coverage report.
+Not every catalogue entry is executable: planned/deferred formulas, unresolved mappings, instance methods, callbacks, opaque classes, and operations needing an adapter not yet implemented remain discovery-only. See [Formula execution and coverage](docs/FORMULA_EXECUTION.md); run `npm run generate:executors` to produce the detailed generated coverage report.
 
 A formula marked implemented is not necessarily independently validated. The original SDK validation status is preserved, and calculations whose status is pending include an explicit notice. The MCP server does not claim accounting-standard compliance, audit assurance, professional certification, or independent validation.
 
@@ -70,7 +70,7 @@ A formula marked implemented is not necessarily independently validated. The ori
 - No user-controlled dynamic import, reflection-based property dispatch, expression evaluation, or arbitrary code execution is available.
 - Each calculation runs in a fresh child process with a hard deadline and bounded output.
 - Request, input, output, concurrency, serialization depth, collection size, and string length are bounded.
-- Financial decimals and BigInt values are not converted through JavaScript \`number\`.
+- Financial decimals and BigInt values are not converted through JavaScript `number`.
 - The server is stateless and does not persist calculation history.
 - STDIO protocol output is kept separate from diagnostics; never write logs to stdout in stdio mode.
 
@@ -86,7 +86,7 @@ npm test
 npm run build
 ~~~
 
-The generator writes the ignored TypeScript file \`src/adapters/quanti-fi/generated-executors.ts\` and refreshes the execution coverage report. It is deterministic for a fixed installed SDK catalogue. Run it after updating the QuantiFi SDK dependency.
+The generator writes the ignored TypeScript file `src/adapters/quanti-fi/generated-executors.ts` and refreshes the execution coverage report. It is deterministic for a fixed installed SDK catalogue. Run it after updating the QuantiFi SDK dependency.
 
 See [Architecture](docs/ARCHITECTURE.md), [API Reference](API_REFERENCE.md), [Contributing](CONTRIBUTING.md), and [Security Policy](SECURITY.md).
 

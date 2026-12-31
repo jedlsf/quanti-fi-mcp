@@ -210,43 +210,36 @@ function hydrateObject(
     throw invalidArgument("A structured calculation input exceeds the property limit.");
   }
 
-  const properties = descriptor.properties;
-  if (properties === undefined || properties.length === 0) {
-    if (descriptor.items !== undefined) {
-      const result: Record<string, unknown> = {};
-      for (const key of Object.keys(source)) {
-        assertSafePropertyName(key);
-        Object.defineProperty(result, key, {
-          value: hydrateValue(readDataProperty(source, key), descriptor.items, state, depth + 1),
-          enumerable: true,
-          configurable: false,
-          writable: false,
-        });
-      }
-      return Object.freeze(result);
-    }
+  const properties = descriptor.properties ?? [];
+  if (properties.length === 0 && descriptor.items === undefined) {
     return cloneJsonValue(source, state, depth);
   }
-
   const propertyMap = new Map(properties.map((property) => [property.name, property]));
-  for (const key of Object.keys(source)) {
-    if (!propertyMap.has(key)) throw invalidArgument("A structured calculation input contains an unknown property.");
-  }
-
   const result: Record<string, unknown> = {};
-  for (const property of properties) {
-    assertSafePropertyName(property.name);
-    if (!Object.hasOwn(source, property.name)) {
-      if (!property.optional) throw invalidArgument("A required structured calculation property is missing.");
-      continue;
+
+  for (const key of Object.keys(source)) {
+    assertSafePropertyName(key);
+    const property = propertyMap.get(key);
+    const type = property?.type ?? descriptor.items;
+    if (type === undefined) {
+      throw invalidArgument("A structured calculation input contains an unknown property.");
     }
-    Object.defineProperty(result, property.name, {
-      value: hydrateValue(readDataProperty(source, property.name), property.type, state, depth + 1),
+
+    Object.defineProperty(result, key, {
+      value: hydrateValue(readDataProperty(source, key), type, state, depth + 1),
       enumerable: true,
       configurable: false,
       writable: false,
     });
   }
+
+  for (const property of properties) {
+    assertSafePropertyName(property.name);
+    if (!Object.hasOwn(source, property.name) && !property.optional) {
+      throw invalidArgument("A required structured calculation property is missing.");
+    }
+  }
+
   return Object.freeze(result);
 }
 

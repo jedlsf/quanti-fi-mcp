@@ -23,16 +23,16 @@ npm run build
 
 The checks regenerate the static QuantiFi operation allowlist from the installed SDK catalogue before typechecking, testing, and building.
 
-The built server entry point is \`dist/main.js\`.
+The built server entry point is `dist/main.js`.
 
 ## 3. Run locally with stdio (default)
 
 The local stdio process is normally launched by your MCP client. Configure it with:
 
-- **Command:** \`node\`
-- **Arguments:** \`dist/main.js\`
-- **Working directory:** the cloned \`quanti-fi-mcp\` repository
-- **Environment:** \`MCP_TRANSPORT=stdio\` (optional; it is already the default)
+- **Command:** `node`
+- **Arguments:** `dist/main.js`
+- **Working directory:** the cloned `quanti-fi-mcp` repository
+- **Environment:** `MCP_TRANSPORT=stdio` (optional; it is already the default)
 
 Example configuration:
 
@@ -90,7 +90,7 @@ npm run build
 npx @modelcontextprotocol/inspector node dist/main.js
 ~~~
 
-For Streamable HTTP, start the service with \`MCP_TRANSPORT=http\` and connect Inspector to:
+For Streamable HTTP, start the service with `MCP_TRANSPORT=http` and connect Inspector to:
 
 ~~~text
 http://127.0.0.1:8080/mcp
@@ -98,7 +98,7 @@ http://127.0.0.1:8080/mcp
 
 ## 6. Discover and calculate
 
-Start with \`quanti_fi_get_info\`, then \`quanti_fi_list_domains\` or \`quanti_fi_search_formulas\`. Call \`quanti_fi_describe_formula\` before calculating so you have the exact parameter names, operation IDs, conventions, and wire formats.
+Start with `quanti_fi_get_info`, then `quanti_fi_list_domains` or `quanti_fi_search_formulas`. Call `quanti_fi_describe_formula` before calculating so you have the exact parameter names, operation IDs, conventions, and wire formats.
 
 Example: calculate a ratio:
 
@@ -114,7 +114,7 @@ Example: calculate a ratio:
 
 The values use decimal strings to preserve SDK precision. The response includes the formula and operation identity, validation status, and result. Pending validation is clearly disclosed.
 
-For a formula descriptor with multiple operations, include its exact \`operationId\` from the descriptor:
+For a formula descriptor with multiple operations, include its exact `operationId` from the descriptor:
 
 ~~~json
 {

@@ -64,9 +64,9 @@ Before exposing an endpoint to the internet:
 - Enforce authentication and authorization at a trusted gateway or reverse proxy, using a mechanism supported by the target MCP client.
 - Require HTTPS at the public edge and keep the application listener private.
 - Restrict ingress so clients cannot bypass the gateway and reach the application directly.
-- Set exact \`MCP_ALLOWED_HOSTS\` values including ports when the Host header contains one.
-- Set \`MCP_ALLOWED_ORIGINS\` to exact origins, including scheme and optional port.
-- Configure \`MCP_CLIENT_IP_HEADER\` only when the trusted ingress overwrites that header and direct access is blocked. Never trust arbitrary \`X-Forwarded-For\`.
+- Set exact `MCP_ALLOWED_HOSTS` values including ports when the Host header contains one.
+- Set `MCP_ALLOWED_ORIGINS` to exact origins, including scheme and optional port.
+- Configure `MCP_CLIENT_IP_HEADER` only when the trusted ingress overwrites that header and direct access is blocked. Never trust arbitrary `X-Forwarded-For`.
 - Apply shared edge rate limits, concurrency limits, request-size limits, CPU/memory limits, alerting, and operational monitoring.
 - Do not log credentials, formula inputs, financial values, or request bodies.
 
@@ -88,7 +88,7 @@ The included Cloud Run deployment examples are optional starting points. Review 
 
 ## 4. MCP client connection
 
-Configure your MCP client to use the deployed endpoint with Streamable HTTP. For a local test server, use \`http://127.0.0.1:8080/mcp\`; for a production deployment, use the HTTPS URL exposed by your gateway.
+Configure your MCP client to use the deployed endpoint with Streamable HTTP. For a local test server, use `http://127.0.0.1:8080/mcp`; for a production deployment, use the HTTPS URL exposed by your gateway.
 
 A basic local start command is:
 
@@ -101,6 +101,6 @@ Do not use HTTP just to connect a desktop client on the same machine: stdio is s
 
 ## 5. Docker and Cloud Run
 
-The repository's Dockerfile and \`deploy/cloud-run/service.yaml\` explicitly set \`MCP_TRANSPORT=http\`. Container deployments therefore continue to use HTTP even though the application default is stdio. The Dockerfile binds to \`0.0.0.0\` as required for the container listener.
+The repository's Dockerfile and `deploy/cloud-run/service.yaml` explicitly set `MCP_TRANSPORT=http`. Container deployments therefore continue to use HTTP even though the application default is stdio. The Dockerfile binds to `0.0.0.0` as required for the container listener.
 
 For a production deployment, provide deployment-specific allowlists and network controls. Never bake credentials into the image or commit secrets to the repository.

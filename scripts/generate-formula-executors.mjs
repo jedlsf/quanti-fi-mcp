@@ -16,7 +16,10 @@ function supportsWireType(type, depth = 0) {
     "decimal-string", "money", "bigint-string", "iso-date", "iso-datetime",
     "string-enum", "number-enum",
   ]).has(type.format)) return false;
-  if (type.wireType === "array") return type.items !== undefined && supportsWireType(type.items, depth + 1);
+  if (type.wireType === "array") {
+    if (/^\s*(?:readonly\s+)?\[/.test(type.typeName)) return false;
+    return type.items !== undefined && supportsWireType(type.items, depth + 1);
+  }
   if (type.wireType === "union") {
     if (!Array.isArray(type.alternatives) || type.alternatives.length === 0) return false;
     const alternativeWireTypes = type.alternatives.map((item) => item.wireType);
@@ -141,9 +144,9 @@ async function main() {
         else if (!SAFE_IMPORT_PATH.test(api.importPath)) reason = "public import path is not an allowed QuantiFi package subpath";
         else if (!SAFE_IDENTIFIER.test(api.exportName) || !SAFE_IDENTIFIER.test(api.memberName)) reason = "public API member is not a supported identifier";
         else if (!operation.parameters.every((parameter) => SAFE_IDENTIFIER.test(parameter.name) && parameter.name !== "this")) reason = "one or more input names cannot be represented safely";
-        else if (!operation.parameters.every((parameter) => supportsWireType(parameter.type))) reason = "one or more input parameters need a missing wire adapter";
+        else if (!operation.parameters.every((parameter) => supportsWireType(parameter.type))) reason = "one or more input parameters lack an accepted lossless wire contract";
         else if (operation.returns.typeName === "void") reason = "void-returning SDK operations are not calculation results";
-        else if (!supportsWireType(operation.returns)) reason = "return type needs a missing wire adapter";
+        else if (!supportsWireType(operation.returns)) reason = "return type lacks an accepted lossless wire contract";
         skipped.push({ operation, reason });
       }
     }
