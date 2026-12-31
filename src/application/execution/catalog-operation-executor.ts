@@ -31,6 +31,81 @@ const INPUT_LIMITS = Object.freeze({
   maximumStringLength: 65_536,
 });
 
+const DECIMAL_TYPE_NAMES = new Set(["DecimalInput", "Decimal", "QuantiFiDecimal", "QuantiFiDecimalInstance"]);
+
+/**
+ * Identifies the Decimal.js / QuantiFi Decimal contracts emitted by the SDK catalogue.
+ * Decimal.Value may be described as the string | number | Decimal union, where the
+ * Decimal class branch is marked opaque even though the MCP boundary uses decimal strings.
+ */
+export function isDecimalWireType(descriptor: CatalogTypeDescriptor): boolean {
+  if (descriptor.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(descriptor.typeName)) return true;
+  if (
+    descriptor.wireType !== "union" ||
+    descriptor.alternatives === undefined ||
+    descriptor.alternatives.length !== 3
+  ) return false;
+
+  const wireTypes = new Set(descriptor.alternatives.map((alternative) => alternative.wireType));
+  const decimalClass = descriptor.alternatives.find((alternative) => (
+    alternative.typeName === "Decimal" &&
+    alternative.wireType === "object" &&
+    !alternative.mcpSerializable
+  ));
+  return wireTypes.size === 3 &&
+    wireTypes.has("string") &&
+    wireTypes.has("number") &&
+    wireTypes.has("object") &&
+    decimalClass !== undefined;
+}
+
+/**
+ * Checks whether an SDK wire descriptor is supported by the lossless MCP adapters.
+ * Decimal.Value is accepted through its decimal-string adapter even when its upstream
+ * metadata marks Decimal.js's class branch as opaque.
+ * @param descriptor Catalogue type descriptor to inspect.
+ * @param depth Current recursive depth, used to bound metadata traversal.
+ * @returns True when every branch has a reviewed wire representation.
+ */
+export function isSupportedCatalogWireType(
+  descriptor: CatalogTypeDescriptor,
+  depth = 0,
+): boolean {
+  if (isDecimalWireType(descriptor)) return true;
+  if (depth > 32) return false;
+
+  switch (descriptor.wireType) {
+    case "string":
+    case "number":
+    case "boolean":
+    case "null":
+      return descriptor.mcpSerializable;
+    case "array":
+      return descriptor.items !== undefined &&
+        isSupportedCatalogWireType(descriptor.items, depth + 1);
+    case "object": {
+      if (descriptor.items !== undefined &&
+          !isSupportedCatalogWireType(descriptor.items, depth + 1)) return false;
+      const properties = descriptor.properties ?? [];
+      if (properties.length === 0 && descriptor.items === undefined) {
+        return descriptor.mcpSerializable;
+      }
+      return properties.every((property) =>
+        isSupportedCatalogWireType(property.type, depth + 1)
+      );
+    }
+    case "union":
+      return descriptor.alternatives !== undefined &&
+        descriptor.alternatives.length > 0 &&
+        new Set(descriptor.alternatives.map((item) => item.wireType)).size === descriptor.alternatives.length &&
+        descriptor.alternatives.every((alternative) =>
+          isSupportedCatalogWireType(alternative, depth + 1)
+        );
+    default:
+      return false;
+  }
+}
+
 interface InputTraversalState {
   nodes: number;
 }
@@ -139,7 +214,8 @@ function hydrateValue(
   depth: number,
 ): unknown {
   countNode(state, depth);
-  if (!descriptor.mcpSerializable) {
+  if (isDecimalWireType(descriptor)) return deserializeQuantiFiDecimal(value);
+  if (!isSupportedCatalogWireType(descriptor)) {
     throw invalidArgument("A calculation input uses a type without a supported lossless wire representation.");
   }
 

@@ -4,6 +4,7 @@ import type { JsonObject, JsonValue } from "../../core/types/json.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
 import { serializeMcpResult } from "../../adapters/serialization/index.js";
 import type { FormulaExecutorRegistry, RegisteredFormulaExecutor } from "../../registry/executor-registry.js";
+import { isSupportedCatalogWireType } from "./catalog-operation-executor.js";
 import {
   createCalculationProcessRunner,
   type CalculationRunner,
@@ -192,9 +193,9 @@ function assertDescriptorMatchesExecutor(
     operation.parameters.length !== executor.inputParameterNames.length ||
     operation.parameters.some((parameter, index) => (
       parameter.name !== executor.inputParameterNames[index] ||
-      !parameter.type.mcpSerializable
+      !isSupportedCatalogWireType(parameter.type)
     )) ||
-    !operation.returns.mcpSerializable
+    !isSupportedCatalogWireType(operation.returns)
   ) {
     throw new QuantiFiMcpError({
       code: "FORMULA_NOT_EXECUTABLE",

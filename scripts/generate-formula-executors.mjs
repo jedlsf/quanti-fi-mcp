@@ -8,35 +8,71 @@ const SAFE_IMPORT_PATH = /^@thezelijah\/quanti-fi(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?
 const SAFE_IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const COMPATIBLE_OPERATIONS = new Set(["direct", "adapter-required"]);
 const SUPPORTED_WIRE_TYPES = new Set(["string", "number", "boolean", "null", "object", "array", "union"]);
+const DECIMAL_TYPE_NAMES = new Set(["DecimalInput", "Decimal", "QuantiFiDecimal", "QuantiFiDecimalInstance"]);
+
+/**
+ * The SDK's DecimalInput aliases Decimal.Value (string | number | Decimal).
+ * Some TypeScript versions expose the nested Decimal.Value alias name ("Value")
+ * and mark the Decimal class branch non-serializable. The MCP wire contract for
+ * this SDK input is still a decimal string, hydrated into QuantiFi's own context.
+ */
+function isDecimalWireType(type) {
+  if (type === null || typeof type !== "object") return false;
+  if (type.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(type.typeName)) return true;
+  if (type.wireType !== "union" || !Array.isArray(type.alternatives)) return false;
+  if (type.alternatives.length !== 3) return false;
+  const wireTypes = new Set(type.alternatives.map((item) => item.wireType));
+  const decimalClass = type.alternatives.find((item) => (
+    item.typeName === "Decimal" &&
+    item.wireType === "object" &&
+    item.mcpSerializable === false
+  ));
+  return wireTypes.size === 3 &&
+    wireTypes.has("string") &&
+    wireTypes.has("number") &&
+    wireTypes.has("object") &&
+    decimalClass !== undefined;
+}
 
 function supportsWireType(type, depth = 0) {
-  if (depth > 32 || type === null || typeof type !== "object" || type.mcpSerializable !== true) return false;
+  if (isDecimalWireType(type)) return true;
+  if (depth > 32 || type === null || typeof type !== "object") return false;
   if (!SUPPORTED_WIRE_TYPES.has(type.wireType) || type.typeName === "tuple-item") return false;
   if (type.format !== undefined && !new Set([
     "decimal-string", "money", "bigint-string", "iso-date", "iso-datetime",
     "string-enum", "number-enum",
   ]).has(type.format)) return false;
-  if (type.wireType === "array") {
-    if (/^\s*(?:readonly\s+)?\[/.test(type.typeName)) return false;
-    return type.items !== undefined && supportsWireType(type.items, depth + 1);
+
+  switch (type.wireType) {
+    case "string":
+    case "number":
+    case "boolean":
+    case "null":
+      return type.mcpSerializable === true;
+    case "array":
+      if (/^\s*(?:readonly\s+)?\[/.test(type.typeName)) return false;
+      return type.items !== undefined && supportsWireType(type.items, depth + 1);
+    case "union": {
+      if (!Array.isArray(type.alternatives) || type.alternatives.length === 0) return false;
+      const alternativeWireTypes = type.alternatives.map((item) => item.wireType);
+      if (new Set(alternativeWireTypes).size !== alternativeWireTypes.length) return false;
+      return type.alternatives.every((item) => supportsWireType(item, depth + 1));
+    }
+    case "object": {
+      if (type.items !== undefined && !supportsWireType(type.items, depth + 1)) return false;
+      const properties = type.properties ?? [];
+      if (properties.length === 0 && type.items === undefined) return type.mcpSerializable === true;
+      return properties.every((property) =>
+        typeof property.name === "string" &&
+        property.name.length > 0 &&
+        property.name.length <= 256 &&
+        !["__proto__", "prototype", "constructor"].includes(property.name) &&
+        supportsWireType(property.type, depth + 1)
+      );
+    }
+    default:
+      return false;
   }
-  if (type.wireType === "union") {
-    if (!Array.isArray(type.alternatives) || type.alternatives.length === 0) return false;
-    const alternativeWireTypes = type.alternatives.map((item) => item.wireType);
-    if (new Set(alternativeWireTypes).size !== alternativeWireTypes.length) return false;
-    return type.alternatives.every((item) => supportsWireType(item, depth + 1));
-  }
-  if (type.wireType === "object") {
-    if (type.items !== undefined && !supportsWireType(type.items, depth + 1)) return false;
-    return (type.properties ?? []).every((property) =>
-      typeof property.name === "string" &&
-      property.name.length > 0 &&
-      property.name.length <= 256 &&
-      !["__proto__", "prototype", "constructor"].includes(property.name) &&
-      supportsWireType(property.type, depth + 1)
-    );
-  }
-  return true;
 }
 
 function isEligible(operation) {

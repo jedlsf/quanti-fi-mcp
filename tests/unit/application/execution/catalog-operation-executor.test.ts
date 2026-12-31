@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   deserializeCatalogArguments,
+  isDecimalWireType,
+  isSupportedCatalogWireType,
 } from "../../../../src/application/execution/catalog-operation-executor.js";
 import type {
   CatalogParameterDescriptor,
@@ -47,6 +49,90 @@ describe("catalogue-derived operation input adapters", () => {
     expect(() => deserializeCatalogArguments(publicParameters(decimalString), {
       amount: 1.25,
     })).toThrow();
+  });
+
+  it("recognizes Decimal.Value metadata when the SDK marks Decimal.js as opaque", () => {
+    const decimalValueAlias: CatalogTypeDescriptor = {
+      wireType: "union",
+      typeName: "Value",
+      mcpSerializable: false,
+      alternatives: [
+        { wireType: "string", typeName: "string", mcpSerializable: true },
+        { wireType: "number", typeName: "number", mcpSerializable: true },
+        {
+          wireType: "object",
+          typeName: "Decimal",
+          mcpSerializable: false,
+          limitation: "Opaque class instance requires a specialized adapter.",
+        },
+      ],
+    };
+
+    expect(isDecimalWireType(decimalValueAlias)).toBe(true);
+    expect(isSupportedCatalogWireType(decimalValueAlias)).toBe(true);
+    const result = deserializeCatalogArguments(publicParameters(decimalValueAlias), {
+      amount: "1234567890.123456789",
+    });
+
+    expect(isQuantiFiDecimal(result[0])).toBe(true);
+    expect(() => deserializeCatalogArguments(publicParameters(decimalValueAlias), {
+      amount: 1.25,
+    })).toThrow();
+  });
+
+  it("does not treat arbitrary unions containing opaque classes as Decimal.Value", () => {
+    const unsupported: CatalogTypeDescriptor = {
+      wireType: "union",
+      typeName: "Value",
+      mcpSerializable: false,
+      alternatives: [
+        { wireType: "string", typeName: "string", mcpSerializable: true },
+        { wireType: "number", typeName: "number", mcpSerializable: true },
+        {
+          wireType: "object",
+          typeName: "CustomValue",
+          mcpSerializable: false,
+          limitation: "Opaque class instance requires a specialized adapter.",
+        },
+      ],
+    };
+
+    expect(isDecimalWireType(unsupported)).toBe(false);
+    expect(isSupportedCatalogWireType(unsupported)).toBe(false);
+  });
+
+  it("supports Decimal.Value nested in structured SDK inputs", () => {
+    const decimalValueAlias: CatalogTypeDescriptor = {
+      wireType: "union",
+      typeName: "Value",
+      mcpSerializable: false,
+      alternatives: [
+        { wireType: "string", typeName: "string", mcpSerializable: true },
+        { wireType: "number", typeName: "number", mcpSerializable: true },
+        {
+          wireType: "object",
+          typeName: "Decimal",
+          mcpSerializable: false,
+          limitation: "Opaque class instance requires a specialized adapter.",
+        },
+      ],
+    };
+    const structured: CatalogTypeDescriptor = {
+      wireType: "object",
+      typeName: "BasicFinanceInput",
+      mcpSerializable: false,
+      properties: [
+        { name: "amount", optional: false, type: decimalValueAlias },
+        { name: "label", optional: true, type: { wireType: "string", typeName: "string", mcpSerializable: true } },
+      ],
+    };
+
+    expect(isSupportedCatalogWireType(structured)).toBe(true);
+    const result = deserializeCatalogArguments(publicParameters(structured), {
+      amount: { amount: "9876543210.123456789" },
+    });
+    const value = result[0] as { readonly amount: unknown };
+    expect(isQuantiFiDecimal(value.amount)).toBe(true);
   });
 
   it("validates branded DateOnly values using QuantiFi calendar rules", () => {

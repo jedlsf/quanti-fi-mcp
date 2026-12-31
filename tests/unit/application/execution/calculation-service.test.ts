@@ -95,8 +95,18 @@ describe("calculation service direct QuantiFi parity", () => {
     })).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
   });
 
-  it("registers more than the original four operations from the SDK catalogue", () => {
+  it("registers the original BasicFinance operations through the generated SDK catalogue", () => {
     const registry = createDefaultFormulaExecutorRegistry();
+
+    for (const formulaId of [
+      "BF.CAGR",
+      "BF.PERCENTAGE_CHANGE",
+      "BF.RATIO",
+      "BF.DISCOUNT_FACTOR",
+    ]) {
+      expect(registry.listOperations(formulaId)).toHaveLength(1);
+    }
+
     expect(registry.listOperations().length).toBeGreaterThan(4);
     expect(registry.listFormulaIds().length).toBeGreaterThan(0);
   });
