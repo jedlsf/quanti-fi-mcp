@@ -1,5 +1,5 @@
 /** Version exposed by this MCP server package. Keep aligned with package.json. */
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.2.0";
 
 /** Exact upstream SDK version pinned by this integration. */
 export const QUANTIFI_SDK_VERSION = "0.2.0";

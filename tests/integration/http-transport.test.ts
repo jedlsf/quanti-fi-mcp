@@ -251,19 +251,36 @@ describe("stateless HTTP transport", () => {
       method: "tools/list",
       params: {},
     }, protocolVersion);
-    const listResult = listed.result as { tools?: Array<{ name: string; annotations?: { readOnlyHint?: unknown; destructiveHint?: unknown; openWorldHint?: unknown } }> };
+    const listResult = listed.result as {
+      tools?: Array<{
+        name: string;
+        title?: string;
+        outputSchema?: unknown;
+        annotations?: {
+          readOnlyHint?: unknown;
+          destructiveHint?: unknown;
+          idempotentHint?: unknown;
+          openWorldHint?: unknown;
+        };
+      }>;
+    };
     expect(listResult.tools?.map((tool) => tool.name).sort()).toEqual([
       "quanti_fi_calculate",
+      "quanti_fi_calculate_batch",
       "quanti_fi_describe_formula",
       "quanti_fi_get_info",
       "quanti_fi_list_domains",
+      "quanti_fi_list_formulas",
       "quanti_fi_search_formulas",
     ]);
-    expect(listResult.tools).toHaveLength(5);
+    expect(listResult.tools).toHaveLength(7);
     for (const tool of listResult.tools ?? []) {
+      expect(tool.title).toEqual(expect.any(String));
+      expect(tool.outputSchema).toBeDefined();
       expect(tool.annotations).toEqual({
         readOnlyHint: true,
         destructiveHint: false,
+        idempotentHint: true,
         openWorldHint: false,
       });
     }

@@ -93,6 +93,23 @@ Some formula descriptors represent a family of SDK operations. In that case, `qu
 
 The names above are illustrative; use the IDs and parameter names returned by the actual QuantiFi catalogue. If a formula has multiple registered operations and `operationId` is omitted, the server asks the caller to select the intended operation.
 
+## Complete catalogue discovery
+
+The upstream catalogue is the source of truth for every formula ID, domain, implementation state, validation state, operation binding, and wire-type contract. The MCP exposes the full catalogue rather than only the executable subset:
+
+- `quanti_fi_list_domains` reports every domain by default, including mathematical foundations, shared infrastructure, and cross-cutting capabilities, with total and per-status formula counts.
+- `quanti_fi_list_formulas` enumerates all descriptors without requiring a search term. Use an exact domain/status/validation/compatibility filter and bounded `offset`/`limit` pagination to inspect the whole catalogue.
+- `quanti_fi_search_formulas` remains optimized for finding implemented formulas by concept; explicit status filters can search other catalogue states.
+- `quanti_fi_describe_formula` can inspect any known formula ID. Planned, in-progress, and deferred descriptors are returned as metadata only and are not presented as executable.
+
+`quanti_fi_get_info` distinguishes the full catalogue inventory, implemented formula operations, and the actual generated executor counts. This prevents discoverable metadata from being mistaken for supported calculation capability.
+
+## Batch calculations
+
+`quanti_fi_calculate_batch` accepts one to five independent calculation requests using the same exact formulaId, optional operationId, and parameter-keyed inputs as `quanti_fi_calculate`. The server processes items sequentially in caller order. Each item returns its index, success state, and either a calculation result or a controlled error. One invalid or non-executable item does not discard successes or prevent later items from running.
+
+Batch execution is deliberately not a transaction, shared-state session, dependency graph, or vectorized operation. It does not relax the per-calculation input, output, time, worker, or concurrency limits. Use separate calls for calculations that depend on another result.
+
 ## What remains non-executable
 
 A formula or SDK operation remains discoverable but not callable when it is:
