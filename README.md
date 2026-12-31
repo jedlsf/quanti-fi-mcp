@@ -50,17 +50,19 @@ The Dockerfile and Cloud Run manifest explicitly select HTTP, so hosted containe
 
 | Tool | Purpose |
 |---|---|
-| `quanti_fi_get_info` | Server, SDK, catalogue and execution capability information. |
-| `quanti_fi_list_domains` | Financial, accounting, mathematical and shared-foundation domains. |
-| `quanti_fi_search_formulas` | Search implemented formula descriptors and their conventions. |
-| `quanti_fi_describe_formula` | Inspect a formula ID, operation IDs, parameter contracts and wire formats. |
-| `quanti_fi_calculate` | Execute an implemented SDK operation included in the generated static allowlist. |
+| `quanti_fi_get_info` | Compare full SDK catalogue counts with actual registered execution coverage. |
+| `quanti_fi_list_domains` | Browse all financial, mathematical, shared-foundation and cross-cutting domains. |
+| `quanti_fi_list_formulas` | Enumerate all formula descriptors and statuses, with exact filters and pagination. |
+| `quanti_fi_search_formulas` | Find implemented formulas by concept, ID, description, SDK API or source. |
+| `quanti_fi_describe_formula` | Inspect any formula contract, operation IDs, parameter types and limitations. |
+| `quanti_fi_calculate` | Execute one implemented operation in the static allowlist. |
+| `quanti_fi_calculate_batch` | Execute up to five independent calculations sequentially with per-item results. |
 
 ## Calculation coverage
 
 The MCP execution registry is generated from the QuantiFi SDK's machine-readable formula catalogue during typecheck, test, and build. It covers implemented SDK operations with a supported public function/static-method binding and lossless serializable input and return types. Generated calls use static TypeScript imports and direct function/method calls; catalogue values are never interpreted as runtime property paths or code.
 
-The calculator supports decimal strings, MajikMoney wire objects, BigInt strings, ISO date/time strings, QuantiFi units and quantities, enums, arrays, and bounded structured JSON where the SDK catalogue describes those types. Formula groups with multiple SDK operations require the exact `operationId` returned by `quanti_fi_describe_formula`.
+The catalogue tools expose every upstream domain and formula descriptor, including planned, in-progress, implemented, and deferred states. The calculator supports decimal strings, MajikMoney wire objects, BigInt strings, ISO date/time strings, QuantiFi units and quantities, enums, arrays, and bounded structured JSON where the SDK catalogue describes those types. Formula groups with multiple SDK operations require the exact `operationId` returned by `quanti_fi_describe_formula`. Batch execution accepts up to five independent requests and returns success or error details per item.
 
 Not every catalogue entry is executable: planned/deferred formulas, unresolved mappings, instance methods, callbacks, opaque classes, and operations needing an adapter not yet implemented remain discovery-only. See [Formula execution and coverage](docs/FORMULA_EXECUTION.md); run `npm run generate:executors` to produce the detailed generated coverage report.
 
@@ -88,7 +90,12 @@ npm run generate:executors
 npm run typecheck
 npm test
 npm run build
+npm run tdqs:lint
+# Optional model-based scoring; configure TDQS_BASE_URL, TDQS_API_KEY and TDQS_MODEL first
+npm run tdqs:score
 ~~~
+
+Run `npm run tdqs:lint` after building to run deterministic TDQS checks without a model key. For the full model-based rubric, configure `TDQS_BASE_URL`, `TDQS_API_KEY`, and `TDQS_MODEL`, then run `npm run tdqs:score`. Scores are calibrated to the rubric/model pair; compare before and after with the same provider and model. TDQS checks definitions, not runtime correctness, so it does not replace functional, contract, and security tests.
 
 The generator writes the ignored TypeScript file `src/adapters/quanti-fi/generated-executors.ts` and refreshes the execution coverage report. It is deterministic for a fixed installed SDK catalogue. Run it after updating the QuantiFi SDK dependency.
 

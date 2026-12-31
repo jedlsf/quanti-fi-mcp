@@ -1,0 +1,53 @@
+name: TDQS
+
+on:
+  pull_request:
+    paths:
+      - "src/server/**"
+      - "src/application/catalog/**"
+      - "src/application/execution/**"
+      - "src/config/version.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tests/**"
+      - "scripts/generate-formula-executors.mjs"
+      - ".github/workflows/tdqs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/server/**"
+      - "src/application/catalog/**"
+      - "src/application/execution/**"
+      - "src/config/version.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tests/**"
+      - "scripts/generate-formula-executors.mjs"
+      - ".github/workflows/tdqs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tdqs:
+    name: Tool definition lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the MCP server
+        run: npm run build
+
+      - name: Lint MCP tool definitions
+        run: npm run tdqs:lint

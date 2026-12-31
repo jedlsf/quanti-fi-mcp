@@ -33,4 +33,17 @@ describe("QuantiFi 0.2.0 catalogue contract", () => {
       expect(catalog.getFormulaDescriptor(formula.id)).toEqual(formula);
     }
   });
+  it("enumerates every canonical formula descriptor across all SDK domains", () => {
+    const catalog = createQuantiFiCatalogAdapter();
+    const allFormulas = catalog.listFormulaCatalog();
+    const formulasByDomain = catalog.listDomains().flatMap((domain) =>
+      catalog.listFormulaCatalog({ domainId: domain.id }),
+    );
+
+    expect(allFormulas.length).toBe(catalog.getStats().formulaCount);
+    expect(new Set(allFormulas.map((formula) => formula.id)).size).toBe(allFormulas.length);
+    expect(formulasByDomain.map((formula) => formula.id).sort()).toEqual(
+      allFormulas.map((formula) => formula.id).sort(),
+    );
+  });
 });

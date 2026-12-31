@@ -28,7 +28,7 @@ export interface CreateMcpServerOptions {
 }
 
 /**
- * Creates an MCP server with four read-only discovery tools and the generated static calculation tool.
+ * Creates an MCP server with five read-only catalogue tools and two calculation tools.
  * SDK operation calls are statically imported at build time; runtime requests cannot select modules or members.
  * @param options Optional catalogue, registry, and service overrides for composition and testing.
  * @returns A configured MCP server instance.
@@ -36,8 +36,12 @@ export interface CreateMcpServerOptions {
 export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer {
   const catalog = options.catalog ?? createQuantiFiCatalogAdapter();
   const executorRegistry = options.executorRegistry ?? createDefaultFormulaExecutorRegistry();
+  const registeredOperations = executorRegistry.listOperations();
+  const executableFormulaCount = new Set(registeredOperations.map((operation) => operation.formulaId)).size;
   const catalogService = options.catalogService ?? createCatalogService(catalog, {
-    calculationExecutionAvailable: executorRegistry.listFormulaIds().length > 0,
+    calculationExecutionAvailable: registeredOperations.length > 0,
+    executableFormulaCount,
+    executableOperationCount: registeredOperations.length,
   });
   const calculationService = options.calculationService ?? createCalculationService(catalog, executorRegistry);
 

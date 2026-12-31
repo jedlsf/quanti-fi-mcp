@@ -8,7 +8,7 @@ This document describes the MCP tools, accepted inputs, responses, error codes, 
 |---|---|
 | MCP server name | `quanti-fi` |
 | Display name | `QuantiFi` |
-| Server version | `0.1.0` |
+| Server version | `0.2.0` |
 | Upstream package | `@thezelijah/quanti-fi@0.2.0` |
 | Catalogue schema | `1.0.0` |
 | Remote transport | MCP Streamable HTTP |
@@ -19,93 +19,79 @@ The server fails during initialization when the installed QuantiFi catalogue sch
 
 ## MCP tools
 
-### \`quanti_fi_get_info\`
+### `quanti_fi_get_info`
 
-**Purpose:** Return server identity, upstream SDK and catalogue versions, discoverable counts, and available capabilities.
+**Purpose:** Inspect the running MCP integration and compare the full upstream catalogue with the operations registered for execution.
 
 **Input:** Empty object.
 
-The result includes `calculationExecutionAvailable`. It is true only when the composed server has at least one static formula executor.
+The response separates total catalogue formula/operation counts, implemented and validation counts, implemented operations available for discovery, executable formulas and operations, and implemented operations not in the static execution allowlist. `calculationExecutionAvailable` and `batchCalculationAvailable` are true only when the composed server has registered static executors.
 
-### \`quanti_fi_list_domains\`
+### `quanti_fi_list_domains`
 
-**Purpose:** List the upstream financial and mathematical domain taxonomy.
+**Purpose:** Browse the complete upstream domain taxonomy before selecting a formula area.
 
 | Field | Type | Required | Default | Meaning |
 |---|---|---:|---:|---|
-| \`includeFoundations\` | boolean | No | \`true\` | Include mathematical and shared-foundation domains. |
-| \`includeTaxCapability\` | boolean | No | \`true\` | Include cross-cutting capability domains. |
+| `includeFoundations` | boolean | No | `true` | Include mathematical and shared-foundation domains. |
+| `includeTaxCapability` | boolean | No | `true` | Include cross-cutting capability domains such as Tax. |
 
-Each item includes the upstream ID, name, category, summary, optional public import path, number of implemented formula descriptors, and independently validated formula count.
+Each domain includes its stable ID, name, category, summary, import path when present, total formula count, implemented/discoverable count, in-progress count, planned count, deferred count, and independently validated count. Use `quanti_fi_list_formulas` to retrieve formula descriptors for a selected domain.
 
-### \`quanti_fi_search_formulas\`
+### `quanti_fi_list_formulas`
 
-**Purpose:** Search formula metadata.
+**Purpose:** Enumerate formula descriptors without a search phrase. This is the complete browsing path for all catalogue states.
+
+| Field | Type | Required | Default | Meaning |
+|---|---|---:|---:|---|
+| `domainId` | string | No | — | Exact domain ID from `quanti_fi_list_domains`. |
+| `implementationStatus` | enum | No | All states | `planned`, `in-progress`, `implemented`, or `deferred`. |
+| `validationStatus` | enum | No | All states | `pending`, `validated`, or `not-applicable`. |
+| `mcpCompatibility` | enum | No | All states | `direct`, `partial`, `adapter-required`, or `unsupported`. |
+| `offset` | integer | No | `0` | Zero-based offset, maximum `100000`. |
+| `limit` | integer | No | `25` | Page size from 1 to 100. |
+
+The response contains `formulas`, filtered `total`, `offset`, `limit`, and `hasMore`. Omit all filters to page through the complete upstream catalogue, including descriptors that are not implemented. Enumeration is metadata-only and does not imply that an SDK operation is callable.
+
+### `quanti_fi_search_formulas`
+
+**Purpose:** Find formula metadata by formula ID, name, description, domain, public SDK member, or source reference.
 
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
-| \`query\` | string | Yes | 1–200 characters after trimming |
-| \`domainId\` | string | No | 1–64 characters when supplied |
+| `query` | string | Yes | 1–200 characters after trimming |
+| `domainId` | string | No | 1–64 characters when supplied |
+| `implementationStatus` | enum | No | Exact upstream implementation state |
+| `validationStatus` | enum | No | Exact upstream validation state |
+| `mcpCompatibility` | enum | No | Exact aggregate compatibility state |
 
-Search returns only descriptors whose upstream `implementationStatus` is `implemented`. It preserves the upstream `validationStatus`; an implemented formula is not necessarily validated.
+Search defaults to `implemented` formulas to preserve the original discovery behavior. Pass an explicit implementation state to search other metadata. Exact phrase search is attempted first; when it has no results, multi-word queries are retried term by term. Use `quanti_fi_list_formulas` when exhaustive enumeration is needed.
 
-### \`quanti_fi_describe_formula\`
+### `quanti_fi_describe_formula`
 
-**Purpose:** Retrieve the canonical upstream descriptor for one formula.
+**Purpose:** Retrieve the canonical descriptor for any known formula ID, including planned, in-progress, implemented, and deferred entries.
 
 | Field | Type | Required | Limit |
 |---|---|---:|---:|
-| \`formulaId\` | string | Yes | 1–128 characters after trimming |
+| `formulaId` | string | Yes | 1–128 characters after trimming |
 
-The formula ID is an exact stable ID. Unknown IDs return `FORMULA_NOT_FOUND`; known descriptors that are not implemented return `FORMULA_NOT_IMPLEMENTED`.
+The descriptor preserves the upstream implementation and validation states, source IDs, domain, operation bindings, recursive parameter/return wire types, and limitations. Implemented entries include candidate request templates where their operation metadata is compatible. A descriptor is never an execution guarantee; use `quanti_fi_calculate` to check the generated static executor allowlist. Unknown IDs return `FORMULA_NOT_FOUND`.
 
-### \`quanti_fi_calculate\`
+### `quanti_fi_calculate`
 
-**Purpose:** Execute an implemented QuantiFi SDK operation included in the generated static allowlist.
+**Purpose:** Execute one implemented SDK operation registered in the generated static allowlist.
 
-**Input shape:**
+Use `quanti_fi_describe_formula` first. Copy the exact formula ID, operation ID, and ordered parameter names. The top-level object is strict; `inputs` must be a plain JSON object keyed by the SDK operation's parameter names. For one object parameter named `input`, nest the object under `inputs.input`; do not flatten it.
 
-~~~json
-{
-  "formulaId": "BF.RATIO",
-  "inputs": {
-    "numerator": "12",
-    "denominator": "4"
-  }
-}
-~~~
+Decimal values are decimal strings; BigInt values are integer strings; dates use ISO wire representations; MajikMoney uses `{ "__type": "MajikMoney", "amount": "<minor-unit-integer-string>", "currency": "<ISO-4217>" }`. The amount is in minor units (PHP 100.00 is `"10000"`). Unsupported wire shapes, unregistered operations, invalid parameters, and pending-validation policies are rejected. Each calculation runs in a fresh worker process with bounded input, output, concurrency, and wall-clock time.
 
-The top-level object is strict. `inputs` must be a plain JSON object. Each formula has its own strict input schema. Unknown fields, missing fields, JSON number values, non-decimal strings, and unsupported formula IDs are rejected.
+### `quanti_fi_calculate_batch`
 
-The executable set is generated from the installed QuantiFi SDK catalogue during build; it is not a hard-coded list in this document. Use `quanti_fi_search_formulas` to discover implemented formula IDs and `quanti_fi_describe_formula` to retrieve the exact operation IDs, parameter names, wire types, and copyable request templates. When an exact multi-word search has no results, the MCP retries the individual query terms and merges their matches.
+**Purpose:** Execute one to five independent SDK calculation requests in a single tool call.
 
-Every calculation request must use an exact formula ID. An `operationId`, when supplied, is a distinct identifier and must be copied in full from the descriptor; do not reuse the formula ID as the operation ID. It may be omitted when the formula has exactly one executable operation. The `inputs` object is keyed by the exact SDK parameter names. If the SDK method accepts one object parameter named `input`, send that object under `inputs.input`; do not flatten its properties into `inputs`.
+Each item uses the same formulaId, optional operationId, and parameter-keyed inputs contract as `quanti_fi_calculate`. Items run sequentially in input order to respect worker limits. A failure is returned against that item's index and does not cancel later items; successful items retain their full calculation and validation result. The response reports `count`, `succeeded`, `failed`, and ordered per-item results.
 
-MajikMoney inputs use this lossless wire value:
-
-~~~json
-{
-  "__type": "MajikMoney",
-  "amount": "10000",
-  "currency": "PHP"
-}
-~~~
-
-The amount is a canonical integer string in minor currency units; for example, PHP 100.00 is represented as `"10000"`. Decimal values are decimal strings. The MCP hydrates these values into the SDK's runtime types before invoking its statically imported public operation.
-
-**Successful result fields:**
-
-| Field | Meaning |
-|---|---|
-| `formulaId` | Canonical upstream formula ID. |
-| `formulaName` | Upstream formula name. |
-| `validationStatus` | Upstream validation state, returned without modification. |
-| `validationNotice` | Present when independent validation is still pending. |
-| `result` | Bounded JSON-safe result. Decimal values are represented as strings. |
-
-The SDK catalogue remains the source of truth for implementation and independent validation status. Every successful response preserves that status and includes a notice when validation is pending. A passing MCP calculation is not an independent validation claim.
-
-An implemented formula absent from the generated executor registry remains discovery-only and returns `FORMULA_NOT_EXECUTABLE` when a calculation is requested.
+Batch execution is not transactional, does not share state between calculations, and does not resolve dependencies between formulas. Use `quanti_fi_calculate` for a single calculation and submit dependent calculations separately.
 
 ## Tool behavior annotations
 

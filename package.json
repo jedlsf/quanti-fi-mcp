@@ -22,7 +22,9 @@
     "pretest:watch": "npm run generate:executors",
     "tunnel:configure": "node scripts/tunnel.mjs configure",
     "tunnel:doctor": "node scripts/tunnel.mjs doctor",
-    "tunnel:start": "node scripts/tunnel.mjs start"
+    "tunnel:start": "node scripts/tunnel.mjs start",
+    "tdqs:lint": "npx --yes mcp-tdqs lint --command \"node ./dist/main.js\" --fail-on error",
+    "tdqs:score": "npx --yes mcp-tdqs score --command \"node ./dist/main.js\" --format markdown"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.3",

@@ -103,30 +103,40 @@ export const sampleStats: CatalogStats = {
   adapterRequiredOperationCount: 0,
 };
 
+function matchesFilters(
+  formula: CatalogFormulaDescriptor,
+  options: Parameters<FormulaCatalogPort["listFormulaCatalog"]>[0] = {},
+): boolean {
+  return (
+    (options.domainId === undefined || formula.domainId === options.domainId) &&
+    (options.implementationStatus === undefined || formula.implementationStatus === options.implementationStatus) &&
+    (options.validationStatus === undefined || formula.validationStatus === options.validationStatus) &&
+    (options.mcpCompatibility === undefined || formula.mcpCompatibility === options.mcpCompatibility)
+  );
+}
+
 export function createFakeCatalog(schemaVersion = "1.0.0"): FormulaCatalogPort {
+  const formulas = [sampleFormula, plannedFormula];
   return {
     schemaVersion,
     getStats: () => sampleStats,
     listDomains: () => sampleDomains,
-    listFormulaCatalog: (options = {}) => [sampleFormula, plannedFormula].filter((formula) => (
-      (options.domainId === undefined || formula.domainId === options.domainId)
-      && (options.implementationStatus === undefined || formula.implementationStatus === options.implementationStatus)
-    )),
-    getFormulaDescriptor: (formulaId) => {
-      if (formulaId === sampleFormula.id) return sampleFormula;
-      if (formulaId === plannedFormula.id) return plannedFormula;
-      return undefined;
-    },
+    listFormulaCatalog: (options = {}) => formulas.filter((formula) => matchesFilters(formula, options)),
+    getFormulaDescriptor: (formulaId) => formulas.find((formula) => formula.id === formulaId),
     searchFormulaCatalog: (query, options = {}) => {
-      const normalized = query.toLowerCase();
-      return [sampleFormula, plannedFormula].filter((formula) => (
-        formula.id.toLowerCase().includes(normalized)
-        || formula.name.toLowerCase().includes(normalized)
-        || formula.description.toLowerCase().includes(normalized)
-      )).filter((formula) => (
-        (options.domainId === undefined || formula.domainId === options.domainId)
-        && (options.implementationStatus === undefined || formula.implementationStatus === options.implementationStatus)
-      ));
+      const normalized = query.toLocaleLowerCase("en");
+      return formulas.filter((formula) => matchesFilters(formula, options)).filter((formula) => {
+        const fields = [
+          formula.id,
+          formula.name,
+          formula.description,
+          formula.domainId,
+          formula.domainName,
+          ...formula.operations.map((operation) => operation.publicApi.memberName),
+          ...formula.sourceIds,
+        ];
+        return fields.some((field) => field.toLocaleLowerCase("en").includes(normalized));
+      });
     },
   };
 }

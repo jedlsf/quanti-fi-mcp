@@ -9,7 +9,7 @@ describe("registerCatalogTools", () => {
     vi.restoreAllMocks();
   });
 
-  it("registers only the four read-only catalogue tools", () => {
+  it("registers five distinct read-only catalogue tools", () => {
     const server = new McpServer({ name: "test-quanti-fi", version: "0.0.0" });
     const registration = vi.spyOn(server, "registerTool");
 
@@ -19,6 +19,7 @@ describe("registerCatalogTools", () => {
     expect(names).toEqual([
       "quanti_fi_get_info",
       "quanti_fi_list_domains",
+      "quanti_fi_list_formulas",
       "quanti_fi_search_formulas",
       "quanti_fi_describe_formula",
     ]);
