@@ -181,7 +181,15 @@ export function registerCatalogTools(server: McpServer, catalog: CatalogService)
     },
     async (input) => {
       try {
-        return successResult({ ...catalog.listFormulas(input) });
+        const result = catalog.listFormulas({
+          ...(input.domainId === undefined ? {} : { domainId: input.domainId }),
+          ...(input.implementationStatus === undefined ? {} : { implementationStatus: input.implementationStatus }),
+          ...(input.validationStatus === undefined ? {} : { validationStatus: input.validationStatus }),
+          ...(input.mcpCompatibility === undefined ? {} : { mcpCompatibility: input.mcpCompatibility }),
+          offset: input.offset,
+          limit: input.limit,
+        });
+        return successResult({ ...result });
       } catch (error) {
         return errorResult(error);
       }

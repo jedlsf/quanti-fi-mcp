@@ -1,9 +1,4 @@
 import { z } from "zod";
-import type {
-  CatalogPropertyDescriptor,
-  CatalogTypeDescriptor,
-} from "../../application/catalog/catalog-port.js";
-
 const implementationStatusSchema = z.enum([
   "planned",
   "in-progress",
@@ -36,7 +31,7 @@ const memberKindSchema = z.enum([
 ]);
 
 /** Recursive wire-type schema mirroring the SDK's published descriptor contract. */
-const catalogTypeDescriptorSchema: z.ZodType<CatalogTypeDescriptor> = z.lazy(() =>
+const catalogTypeDescriptorSchema = z.lazy(() =>
   z.object({
     wireType: z.enum(["string", "number", "boolean", "null", "object", "array", "union", "unknown"])
       .describe("JSON value shape used to represent the SDK value over MCP."),
@@ -64,7 +59,7 @@ const catalogTypeDescriptorSchema: z.ZodType<CatalogTypeDescriptor> = z.lazy(() 
   }).passthrough()
 );
 
-const catalogPropertyDescriptorSchema: z.ZodType<CatalogPropertyDescriptor> = z.object({
+const catalogPropertyDescriptorSchema = z.object({
   name: z.string().describe("Exact property name in the SDK structured value."),
   optional: z.boolean().describe("Whether the structured property may be omitted."),
   type: catalogTypeDescriptorSchema.describe("Recursive type descriptor for this property."),
