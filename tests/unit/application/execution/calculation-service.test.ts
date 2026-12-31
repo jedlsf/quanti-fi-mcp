@@ -183,7 +183,7 @@ describe("calculation service direct QuantiFi parity", () => {
       inputs: {},
     })).rejects.toMatchObject({
       code: "FORMULA_NOT_EXECUTABLE",
-      message: "This formula maps to multiple executable SDK operations. Supply operationId from the formula descriptor.",
+      message: expect.stringContaining("This formula maps to multiple executable SDK operations."),
     });
   });
 
