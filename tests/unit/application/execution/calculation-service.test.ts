@@ -1,4 +1,6 @@
+import { MajikMoney } from "@thezelijah/majik-money";
 import { BasicFinance } from "@thezelijah/quanti-fi/basic-finance";
+import { Pricing } from "@thezelijah/quanti-fi/pricing";
 import { describe, expect, it } from "vitest";
 import { serializeMcpResult } from "../../../../src/adapters/serialization/index.js";
 import { createQuantiFiCatalogAdapter } from "../../../../src/adapters/quanti-fi/catalog.js";
@@ -47,6 +49,64 @@ describe("calculation service direct QuantiFi parity", () => {
     expect(result.result).toBe(BasicFinance.cagr("100", "150", "3").toString());
     expect(result.validationStatus).toBe("pending");
     expect(result.validationNotice).toContain("independent validation is still pending");
+  });
+
+  it("executes the target gross-margin operation with nested MajikMoney wire input", async () => {
+    const catalog = createQuantiFiCatalogAdapter();
+    const formulaId = "PRICING.TARGET_GROSS_MARGIN";
+    const formula = catalog.getFormulaDescriptor(formulaId);
+    const operation = formula?.operations.find((candidate) => (
+      candidate.publicApi.memberName === "targetGrossMarginPrice"
+    ));
+    expect(operation?.operationId).toBe("PRICING.TARGET_GROSS_MARGIN.targetGrossMarginPrice");
+    if (operation === undefined) return;
+
+    const result = await createService().calculate({
+      formulaId,
+      operationId: operation.operationId,
+      inputs: {
+        input: {
+          unitCost: {
+            __type: "MajikMoney",
+            amount: "10000",
+            currency: "PHP",
+          },
+          targetGrossMargin: "0.8",
+        },
+      },
+    });
+
+    const expected = serializeMcpResult(Pricing.targetGrossMarginPrice({
+      unitCost: MajikMoney.fromMinor("10000", "PHP"),
+      targetGrossMargin: "0.8",
+    }));
+    expect(result.result).toEqual(expected);
+  });
+
+  it("suggests the complete target-margin formula ID for a truncated request", async () => {
+    await expect(createService().calculate({
+      formulaId: "PRICING.TARGET_GROSS",
+      inputs: {},
+    })).rejects.toMatchObject({
+      code: "FORMULA_NOT_FOUND",
+      message: expect.stringContaining("PRICING.TARGET_GROSS_MARGIN"),
+    });
+  });
+
+  it("returns the exact registered operation ID when a formula ID is incorrectly reused as operationId", async () => {
+    const formulaId = "PRICING.TARGET_GROSS_MARGIN";
+    const catalog = createQuantiFiCatalogAdapter();
+    const operation = catalog.getFormulaDescriptor(formulaId)?.operations[0];
+    expect(operation?.operationId).toBe("PRICING.TARGET_GROSS_MARGIN.targetGrossMarginPrice");
+
+    await expect(createService().calculate({
+      formulaId,
+      operationId: formulaId,
+      inputs: {},
+    })).rejects.toMatchObject({
+      code: "FORMULA_NOT_EXECUTABLE",
+      message: expect.stringContaining("PRICING.TARGET_GROSS_MARGIN.targetGrossMarginPrice"),
+    });
   });
 
   it("matches the public BasicFinance.percentageChange result", async () => {
@@ -123,7 +183,7 @@ describe("calculation service direct QuantiFi parity", () => {
       inputs: {},
     })).rejects.toMatchObject({
       code: "FORMULA_NOT_EXECUTABLE",
-      message: "This formula maps to multiple executable SDK operations. Supply operationId from the formula descriptor.",
+      message: expect.stringContaining("This formula maps to multiple executable SDK operations."),
     });
   });
 

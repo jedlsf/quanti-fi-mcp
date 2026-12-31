@@ -30,7 +30,7 @@ The generated file is ignored by Git because it is reproducible from the exact i
 | SDK value | MCP wire representation |
 |---|---|
 | QuantiFi Decimal / DecimalInput | Decimal string |
-| MajikMoney | Object with `__type: "MajikMoney"`, canonical minor-unit string, and currency code |
+| MajikMoney | Exact object `{ "__type": "MajikMoney", "amount": "<minor-unit-integer-string>", "currency": "<ISO-4217>" }`; the amount is a canonical integer string in minor currency units |
 | BigInt | Canonical base-10 integer string |
 | UnitDefinition | Explicit unit ID, symbol, SI dimension vector, decimal-string scale/offset and affine flag; reconstructed through the SDK unit constructor |
 | Quantity | Decimal-string value plus an explicit UnitDefinition; reconstructed through the SDK quantity constructor |
@@ -43,6 +43,39 @@ The generated file is ignored by Git because it is reproducible from the exact i
 | JSON-compatible records | Bounded plain JSON data, without prototypes, accessors, or executable values |
 
 No Decimal or BigInt value is silently converted through JavaScript `number`. The input adapter hydrates wire values into the SDK's actual Decimal, money, BigInt, date, and supported structured runtime values before calling the SDK.
+
+## Pricing example: target an 80% gross margin
+
+The pricing domain uses stable formula IDs and operation IDs from the upstream SDK catalogue. For the target gross-margin price calculation:
+
+- Formula ID: `PRICING.TARGET_GROSS_MARGIN`
+- Operation ID: `PRICING.TARGET_GROSS_MARGIN.targetGrossMarginPrice`
+- SDK parameter: `input` (an object containing `unitCost` and `targetGrossMargin`)
+
+A complete request for a PHP 100.00 unit cost and an 80% target gross margin is:
+
+~~~json
+{
+  "formulaId": "PRICING.TARGET_GROSS_MARGIN",
+  "operationId": "PRICING.TARGET_GROSS_MARGIN.targetGrossMarginPrice",
+  "inputs": {
+    "input": {
+      "unitCost": {
+        "__type": "MajikMoney",
+        "amount": "10000",
+        "currency": "PHP"
+      },
+      "targetGrossMargin": "0.8"
+    }
+  }
+}
+~~~
+
+The `inputs` object must use the SDK parameter name `input`; its fields belong inside `inputs.input`. `operationId` is distinct from `formulaId`. It can be omitted for a formula with exactly one executable operation, but when supplied it must match the complete operation ID exactly.
+
+The amount `10000` is PHP minor units (₱100.00), not a major-unit amount. The SDK returns ₱500.00, which gives ₱400.00 gross profit and an 80% gross margin before any costs not included in the supplied unit cost. An 80% gross margin corresponds to a 400% markup on cost. Gross margin is not the same as net profit margin: include applicable overhead, payment fees, platform costs, fulfillment, taxes, and other costs in the costing model before treating the result as a final business price.
+
+Use `quanti_fi_describe_formula` to obtain the current descriptor and request template instead of inventing or abbreviating IDs. The description response includes the operation's exact parameter names and a copyable request shape.
 
 ## Grouped formula IDs
 

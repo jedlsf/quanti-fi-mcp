@@ -15,7 +15,7 @@ export function registerCalculationTools(
   server.registerTool(
     "quanti_fi_calculate",
     {
-      description: "Execute an implemented QuantiFi SDK formula operation by its exact stable formulaId. Use quanti_fi_describe_formula to inspect required parameter names and operationId. Supply operationId when a formula descriptor groups multiple SDK operations. Inputs use the lossless wire formats described by the catalogue (for example decimal strings and BigInt strings). Independent validation status is always disclosed.",
+      description: "Execute one implemented QuantiFi SDK formula operation. Copy formulaId exactly from the catalogue. operationId is a separate identifier, not the formulaId: copy the exact operationId from quanti_fi_describe_formula, or omit it when the formula has only one executable operation. The inputs object must use the SDK operation parameter names exactly; for a single parameter named input, nest its fields under inputs.input. Decimal values are strings. MajikMoney values use { __type: \"MajikMoney\", amount: \"<minor-unit-integer-string>\", currency: \"<ISO-4217>\" }; for example PHP 100.00 is { __type: \"MajikMoney\", amount: \"10000\", currency: \"PHP\" }. For target gross margin, use formulaId PRICING.TARGET_GROSS_MARGIN and parameter input with unitCost and targetGrossMargin. Use quanti_fi_describe_formula before calculating and copy its request template. Independent validation status is always disclosed.",
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       inputSchema: z.object({
         formulaId: z.string().trim().min(1).max(128),

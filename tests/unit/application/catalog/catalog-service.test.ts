@@ -69,6 +69,13 @@ describe("createCatalogService", () => {
     expect(results).not.toContain(plannedFormula);
   });
 
+  it("falls back to individual search terms when a natural-language phrase has no exact match", () => {
+    const results = createCatalogService(createFakeCatalog()).searchFormulas({
+      query: "cagr compound",
+    });
+    expect(results).toEqual([sampleFormula]);
+  });
+
   it("applies an exact domain filter during search", () => {
     const results = createCatalogService(createFakeCatalog()).searchFormulas({
       query: "CAGR",
@@ -90,6 +97,19 @@ describe("createCatalogService", () => {
 
   it("returns an exact upstream descriptor by stable ID", () => {
     expect(createCatalogService(createFakeCatalog()).describeFormula("BF.CAGR")).toBe(sampleFormula);
+  });
+
+  it("suggests a complete formula ID when the caller supplies a truncated ID", () => {
+    const service = createCatalogService(createFakeCatalog());
+    let caught: unknown;
+    try {
+      service.describeFormula("BF.CA");
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({ code: "FORMULA_NOT_FOUND" });
+    expect((caught as Error).message).toContain("BF.CAGR");
   });
 
   it("does not describe a planned formula as supported", () => {
