@@ -11,15 +11,17 @@ const SUPPORTED_WIRE_TYPES = new Set(["string", "number", "boolean", "null", "ob
 
 function supportsWireType(type, depth = 0) {
   if (depth > 32 || type === null || typeof type !== "object" || type.mcpSerializable !== true) return false;
-  if (!SUPPORTED_WIRE_TYPES.has(type.wireType)) return false;
+  if (!SUPPORTED_WIRE_TYPES.has(type.wireType) || type.typeName === "tuple-item") return false;
   if (type.format !== undefined && !new Set([
     "decimal-string", "money", "bigint-string", "iso-date", "iso-datetime",
     "string-enum", "number-enum",
   ]).has(type.format)) return false;
   if (type.wireType === "array") return type.items !== undefined && supportsWireType(type.items, depth + 1);
   if (type.wireType === "union") {
-    return Array.isArray(type.alternatives) && type.alternatives.length > 0 &&
-      type.alternatives.every((item) => supportsWireType(item, depth + 1));
+    if (!Array.isArray(type.alternatives) || type.alternatives.length === 0) return false;
+    const alternativeWireTypes = type.alternatives.map((item) => item.wireType);
+    if (new Set(alternativeWireTypes).size !== alternativeWireTypes.length) return false;
+    return type.alternatives.every((item) => supportsWireType(item, depth + 1));
   }
   if (type.wireType === "object") {
     if (type.items !== undefined && !supportsWireType(type.items, depth + 1)) return false;
