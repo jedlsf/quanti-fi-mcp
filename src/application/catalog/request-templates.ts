@@ -22,7 +22,12 @@ export interface FormulaRequestTemplate {
 export function createFormulaRequestTemplates(
   formula: CatalogFormulaDescriptor,
 ): readonly FormulaRequestTemplate[] {
-  return Object.freeze(formula.operations.map((operation) => (
+  const executableCandidates = formula.operations.filter((operation) => (
+    (operation.mcpCompatibility === "direct" || operation.mcpCompatibility === "adapter-required") &&
+    operation.mapping !== "unresolved" &&
+    (operation.publicApi.memberKind === "function" || operation.publicApi.memberKind === "static-method")
+  ));
+  return Object.freeze(executableCandidates.map((operation) => (
     createOperationRequestTemplate(formula.id, operation)
   )));
 }
