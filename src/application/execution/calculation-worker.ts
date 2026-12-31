@@ -7,6 +7,7 @@ import { CALCULATION_LIMITS } from "./execution-limits.js";
 
 interface WorkerRequest {
   readonly formulaId: string;
+  readonly operationId: string;
   readonly inputs: JsonObject;
 }
 
@@ -26,14 +27,13 @@ const registry = createDefaultFormulaExecutorRegistry();
 let requestHandled = false;
 
 /**
- * Child-process entrypoint. It accepts one strict JSON request, resolves only
- * an exact ID in the trusted default registry, and returns serialized output.
+ * Child-process entrypoint. It accepts one strict JSON request and resolves
+ * only an exact formula/operation pair in the generated static registry.
  * No caller-supplied module, export, member name, or executable code is accepted.
  */
 process.on("message", (message: unknown) => {
   if (requestHandled) return;
   requestHandled = true;
-
   void executeRequest(message)
     .then(sendResponse)
     .catch(() => sendResponse({ ok: false, code: "INTERNAL_ERROR" }));
@@ -41,14 +41,10 @@ process.on("message", (message: unknown) => {
 
 async function executeRequest(message: unknown): Promise<WorkerResponse> {
   const request = parseWorkerRequest(message);
-  if (request === undefined) {
-    return { ok: false, code: "INVALID_ARGUMENT" };
-  }
+  if (request === undefined) return { ok: false, code: "INVALID_ARGUMENT" };
 
-  const executor = registry.get(request.formulaId);
-  if (executor === undefined) {
-    return { ok: false, code: "FORMULA_NOT_EXECUTABLE" };
-  }
+  const executor = registry.get(request.formulaId, request.operationId);
+  if (executor === undefined) return { ok: false, code: "FORMULA_NOT_EXECUTABLE" };
 
   try {
     const rawResult = await executor.execute(request.inputs);
@@ -81,13 +77,18 @@ function parseWorkerRequest(value: unknown): WorkerRequest | undefined {
   const keys = Object.keys(record);
 
   if (
-    keys.length !== 2 ||
+    keys.length !== 3 ||
     !keys.includes("formulaId") ||
+    !keys.includes("operationId") ||
     !keys.includes("inputs") ||
     typeof record.formulaId !== "string" ||
     record.formulaId.trim() !== record.formulaId ||
     record.formulaId.length === 0 ||
     record.formulaId.length > 128 ||
+    typeof record.operationId !== "string" ||
+    record.operationId.trim() !== record.operationId ||
+    record.operationId.length === 0 ||
+    record.operationId.length > 256 ||
     typeof record.inputs !== "object" ||
     record.inputs === null ||
     Array.isArray(record.inputs)
@@ -97,6 +98,7 @@ function parseWorkerRequest(value: unknown): WorkerRequest | undefined {
 
   return {
     formulaId: record.formulaId,
+    operationId: record.operationId,
     inputs: record.inputs as JsonObject,
   };
 }
@@ -106,7 +108,6 @@ function sendResponse(response: WorkerResponse): void {
     process.exitCode = 1;
     return;
   }
-
   process.send(response, () => {
     if (process.connected) process.disconnect?.();
   });

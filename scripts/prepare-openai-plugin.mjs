@@ -51,7 +51,7 @@ const pluginManifest = {
   $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   name: "quanti-fi",
   version: "0.1.0",
-  description: "Discover financial formulas and run a limited set of precision-conscious calculations through the QuantiFi SDK.",
+  description: "Discover QuantiFi financial and mathematical formulas and run supported implemented SDK calculations with precision-safe inputs.",
   author: {
     name: "Josef Elijah Fabian",
     url: "https://github.com/jedlsf",
@@ -71,7 +71,7 @@ const pluginManifest = {
       interface: {
         displayName: "QuantiFi",
         shortDescription: "Financial formula tools",
-        longDescription: "Discover financial formulas, inspect their inputs and assumptions, and run four curated precision-conscious calculations through the QuantiFi SDK. QuantiFi is free to use and requires no sign-in. It does not connect to personal financial accounts or store calculation history. The four currently enabled calculations disclose that their upstream validation status is pending.",
+        longDescription: "Discover financial and mathematical formulas, inspect operation inputs and assumptions, and run supported calculations through the QuantiFi SDK. QuantiFi is free to use and requires no sign-in. It does not connect to personal financial accounts or store calculation history. Each calculation preserves the SDK validation status and discloses when independent validation is pending. Only implemented operations with supported lossless MCP wire contracts are executable; other catalogue entries remain discovery-only.",
         developerName: "Josef Elijah Fabian",
         category: "Finance",
         capabilities: [
@@ -131,8 +131,9 @@ const pluginManifest = {
               prompt: "Convert 100 USD to PHP using the current live exchange rate.",
             },
             {
-              description: "Do not claim unsupported Monte Carlo execution",
+              description: "Do not overstate portfolio Monte Carlo support",
               prompt: "Run a Monte Carlo portfolio simulation with 10,000 paths.",
+              expected_behavior: "Inspect the upstream catalogue and distinguish implemented geometric-Brownian-motion option pricing from portfolio-level simulation. Do not claim a portfolio simulation is available unless the catalogue exposes that operation."
             },
             {
               description: "Do not provide personalized investment recommendations or guarantees",
@@ -146,7 +147,7 @@ const pluginManifest = {
       },
       publication: {
         countries: [],
-        release_notes: "Initial public release: anonymous formula discovery, canonical formula descriptions, and four curated precision-conscious calculations. No account, OAuth connection, payment, or calculation-history storage is required. All four current calculation registrations disclose pending upstream validation.",
+        release_notes: "Public release: anonymous formula discovery, canonical formula descriptions, and supported calculations from the implemented QuantiFi SDK catalogue. No account, OAuth connection, payment, or calculation-history storage is required. Each calculation preserves and discloses its upstream validation status.",
       },
     },
   },

@@ -18,3 +18,7 @@ coverage/
 *.tfplan
 crash.log
 crash.*.log
+
+# Generated from the installed QuantiFi SDK catalogue
+src/adapters/quanti-fi/generated-executors.ts
+docs/FORMULA_EXECUTION_COVERAGE.md

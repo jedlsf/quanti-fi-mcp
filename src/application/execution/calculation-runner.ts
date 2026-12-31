@@ -13,10 +13,11 @@ export interface CalculationRunner {
    * Execute an exact registered formula using normalized JSON input.
    * @param formulaId Exact stable identifier in the trusted executor registry.
    * @param inputs Bounded JSON object already normalized by the parent calculation service.
+   * @param operationId Exact operation ID within the formula; defaults to formulaId for legacy callers.
    * @returns The JSON-safe result produced by the isolated worker.
    * @throws QuantiFiMcpError When execution fails, times out, or exceeds a resource limit.
    */
-  execute(formulaId: string, inputs: JsonObject): Promise<JsonValue>;
+  execute(formulaId: string, inputs: JsonObject, operationId?: string): Promise<JsonValue>;
 }
 
 /** Trusted implementation options for tests and server composition. */
@@ -80,8 +81,8 @@ export function createCalculationProcessRunner(
   assertIntegerRange(maximumOutputBytes, 1_024, 524_288, "Calculation output limit");
 
   return Object.freeze({
-    execute: async (formulaId: string, inputs: JsonObject): Promise<JsonValue> => (
-      runWorker(workerPath, { formulaId, inputs }, {
+    execute: async (formulaId: string, inputs: JsonObject, operationId?: string): Promise<JsonValue> => (
+      runWorker(workerPath, { formulaId, operationId: operationId ?? formulaId, inputs }, {
         timeoutMs,
         maximumOldSpaceMegabytes,
         maximumOutputBytes,
@@ -98,7 +99,7 @@ interface RunWorkerOptions {
 
 function runWorker(
   workerPath: string,
-  request: { readonly formulaId: string; readonly inputs: JsonObject },
+  request: { readonly formulaId: string; readonly operationId: string; readonly inputs: JsonObject },
   options: RunWorkerOptions,
 ): Promise<JsonValue> {
   return new Promise<JsonValue>((resolve, reject) => {

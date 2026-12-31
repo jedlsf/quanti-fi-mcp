@@ -27,7 +27,7 @@ const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8_080),
   HOST: z.string().trim().min(1).default("127.0.0.1"),
-  MCP_TRANSPORT: z.enum(["http", "stdio"]).default("http"),
+  MCP_TRANSPORT: z.enum(["http", "stdio"]).default("stdio"),
   MCP_ENDPOINT_PATH: z.string().regex(endpointPathPattern).default("/mcp"),
   MCP_ALLOWED_HOSTS: hostListSchema,
   MCP_ALLOWED_ORIGINS: originListSchema,

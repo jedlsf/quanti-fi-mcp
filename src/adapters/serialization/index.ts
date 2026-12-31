@@ -5,9 +5,13 @@ import {
   serializeMajikMoney,
 } from "../money/index.js";
 import {
+  isQuantity,
+  isUnitDefinition,
   isQuantiFiDecimal,
   serializeIsoDateTime,
   serializeQuantiFiDecimal,
+  serializeQuantity,
+  serializeUnitDefinition,
 } from "../quanti-fi/values.js";
 
 /** Hard limits applied to all recursive MCP result serialization. */
@@ -65,7 +69,8 @@ export function deserializeBigInt(value: unknown): bigint {
  * Converts supported runtime values into strict JSON-compatible MCP content.
  *
  * Supported values are JSON primitives, dense arrays, plain records, QuantiFi Decimal,
- * MajikMoney, BigInt, and Date. Unknown class instances and implicit JSON coercions fail closed.
+ * UnitDefinition, Quantity, MajikMoney, BigInt, and Date. Unknown class instances and implicit
+ * JSON coercions fail closed.
  * @param value Runtime value to serialize.
  * @returns Bounded JSON value suitable for MCP structured content.
  * @throws QuantiFiMcpError When the value is unsupported, lossy, cyclic, or outside limits.
@@ -121,6 +126,14 @@ export function serializeMcpResult(value: unknown): JsonValue {
 
       if (isQuantiFiDecimal(current)) {
         return serializeQuantiFiDecimal(current);
+      }
+
+      if (isQuantity(current)) {
+        return encode(serializeQuantity(current), depth);
+      }
+
+      if (isUnitDefinition(current)) {
+        return encode(serializeUnitDefinition(current), depth);
       }
 
       if (current instanceof Date) {

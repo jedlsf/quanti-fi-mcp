@@ -11,6 +11,8 @@ describe("registerCalculationTools", () => {
       calculate: async () => ({
         formulaId: "BF.CAGR",
         formulaName: "Compound Annual Growth Rate",
+        operationId: "BF.CAGR",
+        operationName: "cagr",
         validationStatus: "pending",
         validationNotice: "Independent validation is still pending.",
         result: "0.1447",
