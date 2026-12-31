@@ -1,8 +1,8 @@
 # QuantiFi MCP
 
-[![License](https://img.shields.io/github/license/jedlsf/quanti-fi-mcp)](LICENSE)
-![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-43853D)
-![MCP](https://img.shields.io/badge/Protocol-MCP-6B5CE7)
+[![License](https://img.shields.io/github/license/jedlsf/quanti-fi-mcp)](LICENSE) ![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-43853D) ![MCP](https://img.shields.io/badge/Protocol-MCP-6B5CE7) [![QuantiFi MCP MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/jedlsf/quanti-fi-mcp/badges/score.svg)](https://glama.ai/mcp/servers/jedlsf/quanti-fi-mcp)
+
+[![QuantiFi MCP MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/jedlsf/quanti-fi-mcp/badges/card.svg)](https://glama.ai/mcp/servers/jedlsf/quanti-fi-mcp)
 
 **Explore the QuantiFi formula catalogue and run supported SDK calculations — locally by default.**
 
