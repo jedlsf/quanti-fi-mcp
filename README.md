@@ -25,8 +25,12 @@ npm start
 
 When launched by an MCP client, `npm start` speaks MCP over stdin/stdout and remains running for the lifetime of the client process. Do not start it in a separate terminal for the normal stdio workflow.
 
-- [Connect QuantiFi to ChatGPT Desktop locally](docs/CHATGPT_DESKTOP.md)
+- [Connect QuantiFi to ChatGPT with Secure MCP Tunnel](docs/CHATGPT_DESKTOP.md) — configure once, then run `npm run tunnel:start`.
 - [Installation and developer guide](INSTALLATION_GUIDE.md)
+
+## Connect to ChatGPT with Secure MCP Tunnel
+
+ChatGPT's browser interface cannot launch a local STDIO process directly. For a private local QuantiFi connection, use OpenAI Secure MCP Tunnel. Configure the ignored `.env.tunnel` file with `npm run tunnel:configure`, then run `npm run tunnel:start`. The script builds the server, regenerates the tunnel-client profile, validates it, and starts the foreground tunnel process. See [the Secure MCP Tunnel guide](docs/CHATGPT_DESKTOP.md) for Windows setup and ChatGPT connection steps.
 
 ## Optional developer-owned HTTP endpoint
 

@@ -1,94 +1,153 @@
-# Connect QuantiFi to ChatGPT Desktop locally
+# Connect QuantiFi to ChatGPT with Secure MCP Tunnel
 
-This guide runs QuantiFi MCP as a local **stdio** process. ChatGPT Desktop starts the process on your computer when it needs the server. No Majikah-hosted endpoint or public MCP URL is needed.
+ChatGPT's browser interface does not launch a local STDIO process directly. OpenAI Secure MCP Tunnel lets ChatGPT reach a local QuantiFi MCP process through an outbound connection, without exposing a local port or publishing a public MCP endpoint.
 
-## 1. Build QuantiFi MCP locally
-
-Install Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, then use PowerShell:
+This repository includes scripts for the local Windows workflow. After configuring the tunnel once, start it with:
 
 ~~~powershell
-git clone https://github.com/jedlsf/quanti-fi-mcp.git
-cd quanti-fi-mcp
+npm run tunnel:start
+~~~
+
+## 1. Prerequisites
+
+- Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`
+- Git and npm
+- The full Windows `tunnel-client` ZIP archive from OpenAI Platform or the official releases page. The runtime-only ZIP archives are not used by this workflow.
+- An existing OpenAI Platform tunnel ID.
+- A runtime API key with Tunnels Read + Use permissions. Do not use an admin key for the long-running runtime.
+- ChatGPT custom MCP server access in a supported plan/workspace.
+
+OpenAI setup pages:
+
+- [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels)
+- [Runtime API keys](https://platform.openai.com/settings/organization/api-keys)
+- [ChatGPT custom MCP server guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers)
+- [Secure MCP Tunnel documentation](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+
+The tunnel and the ChatGPT connector must use the same tunnel ID. The runtime key needs Tunnels Read + Use. Tunnel creation or management requires the separate Tunnels Read + Manage permission.
+
+## 2. Extract the full client
+
+Extract `tunnel-client-v0.0.23-windows-amd64.zip` to a stable folder, for example:
+
+~~~text
+C:\Tools\tunnel-client-v0.0.23\tunnel-client.exe
+~~~
+
+Use the full client archive because it contains the CLI commands used by this workflow. You do not need to extract the runtime-only or runtime-cloudflared archives for this local STDIO setup.
+
+## 3. Prepare QuantiFi MCP
+
+From the repository root:
+
+~~~powershell
 npm ci
 npm run check
-npm run build
+npm run tunnel:configure
 ~~~
 
-The executable entry point is `dist/main.js`. With no transport variable set, it now starts in stdio mode.
+The last command copies `.env.tunnel.example` to `.env.tunnel` without overwriting an existing local configuration.
 
-## 2. Add it in ChatGPT Desktop
+Open `.env.tunnel` and set these values:
 
-In ChatGPT Desktop:
-
-1. Open **Settings**.
-2. Open **MCP servers**.
-3. Choose **Add server**.
-4. Give the server a name such as `QuantiFi`.
-5. Choose **STDIO** as the transport.
-6. Set the command to the absolute path of your Node.js executable (or `node` when it is on PATH).
-7. Add `dist/main.js` as the argument and set the working directory to the cloned `quanti-fi-mcp` folder.
-8. Save the server and restart/reload ChatGPT Desktop when prompted.
-
-The fields in the application are the same process settings shown in the configuration example below. Use absolute paths if the application does not inherit the same PATH as your terminal.
-
-## 3. Configuration-file alternative
-
-ChatGPT Desktop, Codex CLI, and supported IDE integrations can use the Codex MCP configuration file. The usual paths are:
-
-- Windows: `%USERPROFILE%\.codex\config.toml`
-- macOS/Linux: `~/.codex/config.toml`
-
-Add the following entry and replace the working directory with the folder where you cloned the repository:
-
-~~~toml
-[mcp_servers.quanti_fi]
-command = "node"
-args = ["dist/main.js"]
-cwd = "C:/path/to/quanti-fi-mcp"
-env = { MCP_TRANSPORT = "stdio" }
-startup_timeout_sec = 20
-tool_timeout_sec = 60
+~~~dotenv
+TUNNEL_CLIENT_PATH="C:/Tools/tunnel-client-v0.0.23/tunnel-client.exe"
+CONTROL_PLANE_TUNNEL_ID="tunnel_your_existing_id"
+CONTROL_PLANE_API_KEY="your_runtime_api_key"
+TUNNEL_CLIENT_PROFILE="quanti-fi"
+TUNNEL_CLIENT_SAMPLE="sample_mcp_stdio_local"
+TUNNEL_CLIENT_PROFILE_DIR=""
+QUANTIFI_MCP_COMMAND="node dist/main.js"
 ~~~
 
-For example, if the repository is at `C:\PROJECT FILES\QuantiFi\quanti-fi-mcp`, use:
+Use your real tunnel ID and runtime API key. The path must point to the extracted `tunnel-client.exe`. Forward slashes are supported in Windows paths and avoid dotenv escaping problems.
 
-~~~toml
-cwd = "C:/PROJECT FILES/QuantiFi/quanti-fi-mcp"
+The root `.env.tunnel` file is ignored by Git. Keep it local and do not paste the API key into chat, commit it, or add it to a command-line argument. The scripts pass it to the tunnel client through the child process environment. The generated tunnel-client profile contains only the reference `env:CONTROL_PLANE_API_KEY`, not the secret itself.
+
+Environment variables already set in your PowerShell session take precedence over values in `.env.tunnel`.
+
+## 4. Validate and start
+
+Optional validation:
+
+~~~powershell
+npm run tunnel:doctor
 ~~~
 
-The explicit `MCP_TRANSPORT = "stdio"` makes the intended transport unambiguous, although stdio is also the server default.
+Start the tunnel:
 
-Restart or reload the ChatGPT Desktop app after editing the configuration. Open a conversation and use `/mcp` where supported to inspect the connected server and its tools.
+~~~powershell
+npm run tunnel:start
+~~~
 
-## 4. Try QuantiFi
+The start script performs these steps:
 
-A good discovery-first prompt is:
+1. Runs the QuantiFi MCP build.
+2. Regenerates the named `tunnel-client` profile from `.env.tunnel`.
+3. Uses `sample_mcp_stdio_local` and binds the QuantiFi command `node dist/main.js`.
+4. Runs `tunnel-client doctor --explain`.
+5. Starts `tunnel-client run --profile quanti-fi` in the foreground.
 
-> Use QuantiFi to find the formula for compound annual growth rate. Inspect its required inputs and validation status before calculating CAGR for a beginning value of 100, ending value of 150, and 3 periods. Preserve the SDK's decimal precision.
+The profile is regenerated with the configured values each time you start, so updates to the tunnel ID, profile, client path, or MCP command take effect. Manually edited profile values are overwritten; make changes in `.env.tunnel` instead.
 
-For formula groups that contain more than one operation, inspect `quanti_fi_describe_formula` and pass the exact `operationId` to `quanti_fi_calculate`.
+Keep the terminal open while using QuantiFi. Press Ctrl+C in that terminal to stop the tunnel. Run only one active STDIO tunnel-client instance per tunnel ID; do not start a second copy while the first one is running.
 
-## 5. Troubleshooting
+## 5. Add the tunnel to ChatGPT
 
-**The server does not start**
+After `npm run tunnel:start` is running:
 
-- Confirm `npm run build` completed successfully.
-- Confirm `cwd` points to the cloned repository, not its parent folder.
-- Confirm `dist/main.js` exists.
-- Run `node dist/main.js` from the repository folder in a terminal to check that Node can load the built entry point. In stdio mode the process waits for MCP protocol input; it is not intended to print a web URL.
+1. Open ChatGPT settings and go to the custom MCP server / Plugins flow available in your workspace.
+2. Choose **Add custom MCP server**.
+3. Give it a name such as `QuantiFi`.
+4. Choose **Tunnel** as the connection type.
+5. Select the same tunnel ID configured in `.env.tunnel`.
+6. Complete the connector setup and install it as a plugin.
+7. Start a new conversation and select QuantiFi using `@`.
 
-**The tools do not appear**
+Availability of custom MCP server connections is controlled by ChatGPT plan and workspace permissions. Follow the current [OpenAI connection guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers) for the interface and eligibility applicable to your account.
 
-- Restart ChatGPT Desktop after changing MCP configuration.
-- Re-check the command, argument, and working-directory values.
-- Inspect the app's MCP server diagnostics if available.
+## 6. Try QuantiFi
 
-**I use ChatGPT in a browser**
+Start with:
 
-ChatGPT's browser interface does not directly launch local stdio processes. For browser-based ChatGPT custom MCP connections, use a developer-owned HTTPS Streamable HTTP endpoint or OpenAI's Secure MCP Tunnel approach. See [Remote HTTP deployment](REMOTE_HTTP.md) and OpenAI's [custom MCP server connection guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers).
+~~~text
+Use QuantiFi to list all available domains and summarize what each domain covers.
+~~~
 
-## References
+Then try:
 
-- [OpenAI MCP integration guide](https://learn.chatgpt.com/docs/extend/mcp?surface=app)
-- [OpenAI: Connecting custom MCP servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers)
-- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
+~~~text
+Search QuantiFi for the CAGR formula. Describe the required inputs and validation status before calculating CAGR for an initial value of 100, final value of 150, and 3 periods.
+~~~
+
+Or test the basic ratio operation:
+
+~~~text
+Use QuantiFi to calculate the ratio of 12 to 4. Show the formula ID, inputs, and result.
+~~~
+
+## Troubleshooting
+
+**The script cannot find tunnel-client**
+
+Check `TUNNEL_CLIENT_PATH` in `.env.tunnel`. It must reference the extracted full-client `tunnel-client.exe`, or be a command available on PATH.
+
+**The profile or tunnel ID is wrong**
+
+Edit `CONTROL_PLANE_TUNNEL_ID` and `TUNNEL_CLIENT_PROFILE` in `.env.tunnel`, then rerun `npm run tunnel:doctor`. The script regenerates the profile before validation.
+
+**The runtime key is rejected**
+
+Create or use a runtime API key with Tunnels Read + Use in the same OpenAI Platform organization that owns or shares the tunnel. Do not use an admin API key.
+
+**The local MCP process fails to start**
+
+Run `npm run build` and confirm `dist/main.js` exists. Check that `QUANTIFI_MCP_COMMAND` points to the local QuantiFi MCP entry point. The default command is `node dist/main.js`.
+
+**ChatGPT cannot see or call the tunnel**
+
+Confirm the tunnel client is still running, the ChatGPT connector selects the same tunnel ID, and the tunnel is associated with the correct organization/workspace and permissions.
+
+## Important deployment distinction
+
+Secure MCP Tunnel is for private MCP connections and testing. It is not a public plugin distribution endpoint. Public plugin submission requires a stable, publicly reachable HTTPS MCP endpoint. See [Plugin release preparation](PLUGIN_RELEASE.md) and [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).

@@ -19,7 +19,10 @@
     "prebuild": "npm run generate:executors",
     "pretypecheck": "npm run generate:executors",
     "pretest": "npm run generate:executors",
-    "pretest:watch": "npm run generate:executors"
+    "pretest:watch": "npm run generate:executors",
+    "tunnel:configure": "node scripts/tunnel.mjs configure",
+    "tunnel:doctor": "node scripts/tunnel.mjs doctor",
+    "tunnel:start": "node scripts/tunnel.mjs start"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.3",
