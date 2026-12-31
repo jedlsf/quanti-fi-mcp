@@ -53,6 +53,7 @@ Open `.env.tunnel` and set these values:
 ~~~dotenv
 TUNNEL_CLIENT_PATH="C:/Tools/tunnel-client-v0.0.23/tunnel-client.exe"
 CONTROL_PLANE_TUNNEL_ID="tunnel_your_existing_id"
+CONTROL_PLANE_ORGANIZATION_ID="org_your_platform_organization_id"
 CONTROL_PLANE_API_KEY="your_runtime_api_key"
 TUNNEL_CLIENT_PROFILE="quanti-fi"
 TUNNEL_CLIENT_SAMPLE="sample_mcp_stdio_local"
@@ -60,9 +61,9 @@ TUNNEL_CLIENT_PROFILE_DIR=""
 QUANTIFI_MCP_COMMAND="node dist/main.js"
 ~~~
 
-Use your real tunnel ID and runtime API key. The path must point to the extracted `tunnel-client.exe`. Forward slashes are supported in Windows paths and avoid dotenv escaping problems.
+Use your real tunnel ID, Platform organization ID, and runtime API key. The organization ID must identify the OpenAI Platform organization associated with the tunnel; do not use a ChatGPT workspace ID or project ID. Organization-backed tunnels require explicit active organization context, supplied by `CONTROL_PLANE_ORGANIZATION_ID` (the client sends it as the `OpenAI-Organization` header). The path must point to the extracted `tunnel-client.exe`. Forward slashes are supported in Windows paths and avoid dotenv escaping problems.
 
-The root `.env.tunnel` file is ignored by Git. Keep it local and do not paste the API key into chat, commit it, or add it to a command-line argument. The scripts pass it to the tunnel client through the child process environment. The generated tunnel-client profile contains only the reference `env:CONTROL_PLANE_API_KEY`, not the secret itself.
+The root `.env.tunnel` file is ignored by Git. Keep it local and do not paste the API key into chat, commit it, or add it to a command-line argument. The scripts pass the API key and organization context to the tunnel client through the child process environment, rather than writing the API key to the generated profile.
 
 Environment variables already set in your PowerShell session take precedence over values in `.env.tunnel`.
 
@@ -135,6 +136,10 @@ Check `TUNNEL_CLIENT_PATH` in `.env.tunnel`. It must reference the extracted ful
 **The profile or tunnel ID is wrong**
 
 Edit `CONTROL_PLANE_TUNNEL_ID` and `TUNNEL_CLIENT_PROFILE` in `.env.tunnel`, then rerun `npm run tunnel:doctor`. The script regenerates the profile before validation.
+
+**ChatGPT reports that the tunnel requires an active organization context (401)**
+
+Set `CONTROL_PLANE_ORGANIZATION_ID` in `.env.tunnel` to the OpenAI Platform organization ID associated with the tunnel, then stop and restart `npm run tunnel:start`. This is the Platform organization ID, not a ChatGPT workspace ID or project ID. The automation passes it to `tunnel-client` as the active organization context. If the error persists, confirm the runtime API key has Tunnels Read + Use access to that organization and that the tunnel is associated with the intended organization and ChatGPT workspace.
 
 **The runtime key is rejected**
 
