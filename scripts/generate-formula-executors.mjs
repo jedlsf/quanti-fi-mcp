@@ -25,7 +25,8 @@ function supportsWireType(type, depth = 0) {
     if (type.items !== undefined && !supportsWireType(type.items, depth + 1)) return false;
     return (type.properties ?? []).every((property) =>
       typeof property.name === "string" &&
-      SAFE_IDENTIFIER.test(property.name) &&
+      property.name.length > 0 &&
+      property.name.length <= 256 &&
       !["__proto__", "prototype", "constructor"].includes(property.name) &&
       supportsWireType(property.type, depth + 1)
     );
