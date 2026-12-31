@@ -48,8 +48,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build the MCP server
-        run: npm run build
+      - name: Run typecheck, unit tests, and build
+        run: npm run check
 
       - name: Lint MCP tool definitions
         run: npm run tdqs:lint
