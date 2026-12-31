@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import type { CatalogFormulaDescriptor, FormulaCatalogPort } from "../catalog/catalog-port.js";
 import type { JsonObject, JsonValue } from "../../core/types/json.js";
 import { QuantiFiMcpError } from "../../core/errors/quanti-fi-mcp-error.js";
+import { unknownFormulaIdMessage } from "../catalog/formula-id-suggestions.js";
 import { serializeMcpResult } from "../../adapters/serialization/index.js";
 import type { FormulaExecutorRegistry, RegisteredFormulaExecutor } from "../../registry/executor-registry.js";
 import { isSupportedCatalogWireType } from "./catalog-operation-executor.js";
@@ -89,7 +90,7 @@ export function createCalculationService(
       if (formula === undefined) {
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_FOUND",
-          message: "The requested formula ID is not present in the QuantiFi catalogue.",
+          message: unknownFormulaIdMessage(catalog, formulaId),
         });
       }
       if (formula.implementationStatus !== "implemented") {
@@ -102,17 +103,22 @@ export function createCalculationService(
       const availableOperations = registry.listOperations(formulaId);
       const executor = registry.get(formulaId, input.operationId);
       if (executor === undefined) {
+        const operationGuidance = availableOperations.length > 0
+          ? " Available operationId values: " +
+            availableOperations.map((operation) => operation.operationId).join(", ") +
+            ". Copy an exact value from quanti_fi_describe_formula; do not repeat formulaId as operationId."
+          : "";
         if (input.operationId === undefined && availableOperations.length > 1) {
           throw new QuantiFiMcpError({
             code: "FORMULA_NOT_EXECUTABLE",
-            message: "This formula maps to multiple executable SDK operations. Supply operationId from the formula descriptor.",
+            message: "This formula maps to multiple executable SDK operations. Supply one exact operationId from the formula descriptor." + operationGuidance,
           });
         }
         throw new QuantiFiMcpError({
           code: "FORMULA_NOT_EXECUTABLE",
-          message: input.operationId === undefined
+          message: (input.operationId === undefined
             ? "The formula is discoverable but has no approved MCP executor."
-            : "The requested operationId is not registered for this formula.",
+            : "The requested operationId is not registered for this formula.") + operationGuidance,
         });
       }
 
