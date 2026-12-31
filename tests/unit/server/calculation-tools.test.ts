@@ -16,7 +16,7 @@ function createResult(formulaId: string) {
 }
 
 describe("registerCalculationTools", () => {
-  it("registers single and bounded batch calculation tools", () => {
+  it("registers single and bounded batch calculation tools with titles and response schemas", () => {
     const server = new McpServer({ name: "test-quanti-fi", version: "0.0.0" });
     const registration = vi.spyOn(server, "registerTool");
     const calculation: CalculationService = {
@@ -29,6 +29,33 @@ describe("registerCalculationTools", () => {
       "quanti_fi_calculate",
       "quanti_fi_calculate_batch",
     ]);
+
+    const definitions = registration.mock.calls as unknown as Array<readonly [
+      string,
+      {
+        readonly title?: string;
+        readonly outputSchema?: unknown;
+        readonly annotations?: {
+          readonly readOnlyHint?: boolean;
+          readonly destructiveHint?: boolean;
+          readonly idempotentHint?: boolean;
+          readonly openWorldHint?: boolean;
+        };
+      },
+      unknown,
+    ]>;
+
+    for (const [, definition] of definitions) {
+      expect(definition.title).toEqual(expect.any(String));
+      expect((definition.title ?? "").length).toBeGreaterThan(5);
+      expect(definition.outputSchema).toBeDefined();
+      expect(definition.annotations).toEqual({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
   });
 
   it("runs batch items sequentially and continues after an individual failure", async () => {

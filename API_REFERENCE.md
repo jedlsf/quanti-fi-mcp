@@ -103,7 +103,7 @@ Every tool advertises explicit behavior hints to MCP clients:
 | \`destructiveHint\` | \`false\` | The tools do not delete, overwrite, or mutate user data. |
 | \`openWorldHint\` | \`false\` | The tools use the bundled QuantiFi catalogue and local SDK operations; they do not query public networks or open-ended external entities. |
 
-These are descriptive client hints, not security controls. The server still validates requests and enforces its own execution boundaries.
+Every tool also advertises a meaningful display title, parameter-level input descriptions, and a non-empty structured output schema. Output schemas make the response contract machine-readable so an agent does not have to infer result fields from prose. All tools declare `idempotentHint: true` because catalogue reads and pure calculations do not mutate external state. These are descriptive client hints, not security controls. The server still validates requests and enforces its own execution boundaries.
 
 ## Error codes
 
