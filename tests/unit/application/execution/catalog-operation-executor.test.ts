@@ -51,19 +51,25 @@ describe("catalogue-derived operation input adapters", () => {
     })).toThrow();
   });
 
-  it("recognizes Decimal.Value metadata when the SDK marks Decimal.js as opaque", () => {
+  it("recognizes the full four-branch Decimal.Value catalogue descriptor", () => {
     const decimalValueAlias: CatalogTypeDescriptor = {
       wireType: "union",
       typeName: "Value",
-      mcpSerializable: false,
+      mcpSerializable: true,
       alternatives: [
         { wireType: "string", typeName: "string", mcpSerializable: true },
         { wireType: "number", typeName: "number", mcpSerializable: true },
         {
-          wireType: "object",
+          wireType: "string",
+          typeName: "bigint",
+          format: "bigint-string",
+          mcpSerializable: true,
+        },
+        {
+          wireType: "string",
           typeName: "Decimal",
-          mcpSerializable: false,
-          limitation: "Opaque class instance requires a specialized adapter.",
+          format: "decimal-string",
+          mcpSerializable: true,
         },
       ],
     };
@@ -89,6 +95,12 @@ describe("catalogue-derived operation input adapters", () => {
         { wireType: "string", typeName: "string", mcpSerializable: true },
         { wireType: "number", typeName: "number", mcpSerializable: true },
         {
+          wireType: "string",
+          typeName: "bigint",
+          format: "bigint-string",
+          mcpSerializable: true,
+        },
+        {
           wireType: "object",
           typeName: "CustomValue",
           mcpSerializable: false,
@@ -101,6 +113,27 @@ describe("catalogue-derived operation input adapters", () => {
     expect(isSupportedCatalogWireType(unsupported)).toBe(false);
   });
 
+  it("does not treat the old three-branch Decimal union as Decimal.Value", () => {
+    const incomplete: CatalogTypeDescriptor = {
+      wireType: "union",
+      typeName: "Value",
+      mcpSerializable: false,
+      alternatives: [
+        { wireType: "string", typeName: "string", mcpSerializable: true },
+        { wireType: "number", typeName: "number", mcpSerializable: true },
+        {
+          wireType: "string",
+          typeName: "Decimal",
+          format: "decimal-string",
+          mcpSerializable: true,
+        },
+      ],
+    };
+
+    expect(isDecimalWireType(incomplete)).toBe(false);
+    expect(isSupportedCatalogWireType(incomplete)).toBe(false);
+  });
+
   it("supports Decimal.Value nested in structured SDK inputs", () => {
     const decimalValueAlias: CatalogTypeDescriptor = {
       wireType: "union",
@@ -109,6 +142,12 @@ describe("catalogue-derived operation input adapters", () => {
       alternatives: [
         { wireType: "string", typeName: "string", mcpSerializable: true },
         { wireType: "number", typeName: "number", mcpSerializable: true },
+        {
+          wireType: "string",
+          typeName: "bigint",
+          format: "bigint-string",
+          mcpSerializable: true,
+        },
         {
           wireType: "object",
           typeName: "Decimal",

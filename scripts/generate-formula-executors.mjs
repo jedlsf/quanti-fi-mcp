@@ -11,27 +11,50 @@ const SUPPORTED_WIRE_TYPES = new Set(["string", "number", "boolean", "null", "ob
 const DECIMAL_TYPE_NAMES = new Set(["DecimalInput", "Decimal", "QuantiFiDecimal", "QuantiFiDecimalInstance"]);
 
 /**
- * The SDK's DecimalInput aliases Decimal.Value (string | number | Decimal).
- * Some TypeScript versions expose the nested Decimal.Value alias name ("Value")
- * and mark the Decimal class branch non-serializable. The MCP wire contract for
- * this SDK input is still a decimal string, hydrated into QuantiFi's own context.
+ * The SDK's DecimalInput aliases Decimal.Value
+ * (string | number | bigint | Decimal). The SDK catalogue tags bigint and
+ * Decimal as strings, so the four branches contain multiple string wire types.
+ * At the MCP boundary we deliberately accept only decimal strings: QuantiFi's
+ * adapter hydrates the value and rejects lossy JSON numbers and unsupported bigint inputs.
  */
 function isDecimalWireType(type) {
   if (type === null || typeof type !== "object") return false;
-  if (type.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(type.typeName)) return true;
+  if (
+    type.wireType === "string" &&
+    (type.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(type.typeName))
+  ) return true;
   if (type.wireType !== "union" || !Array.isArray(type.alternatives)) return false;
-  if (type.alternatives.length !== 3) return false;
-  const wireTypes = new Set(type.alternatives.map((item) => item.wireType));
-  const decimalClass = type.alternatives.find((item) => (
-    item.typeName === "Decimal" &&
-    item.wireType === "object" &&
-    item.mcpSerializable === false
-  ));
-  return wireTypes.size === 3 &&
-    wireTypes.has("string") &&
-    wireTypes.has("number") &&
-    wireTypes.has("object") &&
-    decimalClass !== undefined;
+  if (type.alternatives.length !== 4) return false;
+
+  const alternatives = type.alternatives;
+  const exact = (predicate) => alternatives.filter(predicate).length === 1;
+  return exact((item) => (
+    item.wireType === "string" &&
+    item.format === undefined &&
+    item.mcpSerializable === true
+  )) &&
+  exact((item) => (
+    item.wireType === "number" &&
+    item.mcpSerializable === true
+  )) &&
+  exact((item) => (
+    item.wireType === "string" &&
+    item.format === "bigint-string" &&
+    item.mcpSerializable === true
+  )) &&
+  (
+    exact((item) => (
+      item.typeName === "Decimal" &&
+      item.wireType === "string" &&
+      item.format === "decimal-string" &&
+      item.mcpSerializable === true
+    )) ||
+    exact((item) => (
+      item.typeName === "Decimal" &&
+      item.wireType === "object" &&
+      item.mcpSerializable === false
+    ))
+  );
 }
 
 function supportsWireType(type, depth = 0) {

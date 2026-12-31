@@ -35,34 +35,58 @@ const DECIMAL_TYPE_NAMES = new Set(["DecimalInput", "Decimal", "QuantiFiDecimal"
 
 /**
  * Identifies the Decimal.js / QuantiFi Decimal contracts emitted by the SDK catalogue.
- * Decimal.Value may be described as the string | number | Decimal union, where the
- * Decimal class branch is marked opaque even though the MCP boundary uses decimal strings.
+ * Decimal.Value is string | number | bigint | Decimal. The catalogue may represent
+ * the Decimal branch as a tagged decimal string or as an opaque class descriptor;
+ * bigint is a tagged string as well. The MCP boundary accepts decimal strings only.
  */
 export function isDecimalWireType(descriptor: CatalogTypeDescriptor): boolean {
-  if (descriptor.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(descriptor.typeName)) return true;
+  if (
+    descriptor.wireType === "string" &&
+    (descriptor.format === "decimal-string" || DECIMAL_TYPE_NAMES.has(descriptor.typeName))
+  ) return true;
   if (
     descriptor.wireType !== "union" ||
     descriptor.alternatives === undefined ||
-    descriptor.alternatives.length !== 3
+    descriptor.alternatives.length !== 4
   ) return false;
 
-  const wireTypes = new Set(descriptor.alternatives.map((alternative) => alternative.wireType));
-  const decimalClass = descriptor.alternatives.find((alternative) => (
-    alternative.typeName === "Decimal" &&
-    alternative.wireType === "object" &&
-    !alternative.mcpSerializable
-  ));
-  return wireTypes.size === 3 &&
-    wireTypes.has("string") &&
-    wireTypes.has("number") &&
-    wireTypes.has("object") &&
-    decimalClass !== undefined;
+  const alternatives = descriptor.alternatives;
+  const exact = (predicate: (alternative: CatalogTypeDescriptor) => boolean): boolean => (
+    alternatives.filter(predicate).length === 1
+  );
+  return exact((alternative) => (
+    alternative.wireType === "string" &&
+    alternative.format === undefined &&
+    alternative.mcpSerializable
+  )) &&
+  exact((alternative) => (
+    alternative.wireType === "number" &&
+    alternative.mcpSerializable
+  )) &&
+  exact((alternative) => (
+    alternative.wireType === "string" &&
+    alternative.format === "bigint-string" &&
+    alternative.mcpSerializable
+  )) &&
+  (
+    exact((alternative) => (
+      alternative.typeName === "Decimal" &&
+      alternative.wireType === "string" &&
+      alternative.format === "decimal-string" &&
+      alternative.mcpSerializable
+    )) ||
+    exact((alternative) => (
+      alternative.typeName === "Decimal" &&
+      alternative.wireType === "object" &&
+      !alternative.mcpSerializable
+    ))
+  );
 }
 
 /**
  * Checks whether an SDK wire descriptor is supported by the lossless MCP adapters.
- * Decimal.Value is accepted through its decimal-string adapter even when its upstream
- * metadata marks Decimal.js's class branch as opaque.
+ * Decimal.Value is accepted through its decimal-string adapter even though the
+ * compiler catalogue retains its original four-way union metadata.
  * @param descriptor Catalogue type descriptor to inspect.
  * @param depth Current recursive depth, used to bound metadata traversal.
  * @returns True when every branch has a reviewed wire representation.
